@@ -36,26 +36,18 @@ if [ "$TERMUX" -eq 1 ]; then
     info "Updating package lists..."
     pkg update -y >/dev/null 2>&1 || warn "pkg update reported an issue; continuing."
     info "Installing dependencies..."
-    pkg install -y root-repo >/dev/null 2>&1 || true
-    pkg install -y git python iw wireless-tools wpa-supplicant pixiewps >/dev/null 2>&1 || {
-      warn "Some packages could not be installed. Run 'wifiatk doctor' afterwards."
-    }
-    pkg install -y sudo >/dev/null 2>&1 || true
+    for package in root-repo git python iw wireless-tools wpa-supplicant pixiewps sudo; do
+      pkg install -y "$package" >/dev/null 2>&1 || warn "Could not install $package"
+    done
     ok "Termux dependencies checked."
 
     if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info[:2] >= (3, 14) else 1)' >/dev/null 2>&1; then
-      info "Installing Python 3.14 for the WiFuX engine..."
-      if ! command -v uv >/dev/null 2>&1; then
-        pkg install -y uv >/dev/null 2>&1 || true
-      fi
-      if ! command -v uv >/dev/null 2>&1; then
-        pkg install -y python-pip >/dev/null 2>&1 || true
-        python3 -m pip install --user uv >/dev/null 2>&1 || true
-      fi
-      if command -v uv >/dev/null 2>&1; then
-        uv python install 3.14 >/dev/null 2>&1 || warn "Python 3.14 install failed. Run: wifiatk doctor --fix"
-      else
-        warn "uv not available. Run: pkg install uv && uv python install 3.14"
+      info "Upgrading Termux Python to 3.14..."
+      pkg update -y >/dev/null 2>&1 || true
+      pkg install -y python >/dev/null 2>&1 || true
+      pkg upgrade -y python >/dev/null 2>&1 || true
+      if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info[:2] >= (3, 14) else 1)' >/dev/null 2>&1; then
+        warn "Termux Python is still older than 3.14. Run: pkg upgrade -y"
       fi
     fi
   else

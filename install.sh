@@ -100,6 +100,6 @@ printf "  wifiatk root        run the whole session as root\n"
 printf "  wifiatk web --demo  preview the dashboard without root\n"
 printf "\n"
 printf "${YELLOW}Safety:${RESET} only test networks you own or have written permission to test.\n"
-if ! command -v python3.14 >/dev/null 2>&1 && ! (command -v uv >/dev/null 2>&1 && uv python find 3.14 >/dev/null 2>&1); then
-  warn "The WiFuX engine needs Python 3.14. Run 'wifiatk doctor --fix'."
+if ! command -v python3.14 >/dev/null 2>&1 && ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info[:2] >= (3, 14) else 1)' >/dev/null 2>&1; then
+  warn "The WiFuX engine needs Python 3.14. Run: pkg upgrade -y && pkg install python"
 fi

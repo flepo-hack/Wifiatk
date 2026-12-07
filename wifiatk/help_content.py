@@ -112,9 +112,9 @@ Python 3.14:n asennus:
 
 Tai käsin:
 
-  pkg install uv
-  uv python install 3.14
-  wifiatk config --python $(uv python find 3.14)""",
+  pkg upgrade -y
+  pkg install python
+  wifiatk doctor""",
             "en": """You need:
 
   - A rooted Android device (Magisk or KernelSU)
@@ -144,9 +144,9 @@ Install Python 3.14:
 
 Or manually:
 
-  pkg install uv
-  uv python install 3.14
-  wifiatk config --python $(uv python find 3.14)""",
+  pkg upgrade -y
+  pkg install python
+  wifiatk doctor""",
         },
     },
     {

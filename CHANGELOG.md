@@ -2,6 +2,24 @@
 
 All notable changes to WifiATK are documented here.
 
+## v1.0.2 - 2026-12-07
+
+### Fixed
+
+- `doctor --fix` and `installer.sh` now upgrade Termux's `python` package to
+  3.14 with `pkg`. uv's managed Python builds are not available for Android,
+  so `uv python install 3.14` is only a last-resort fallback.
+- Missing tools are installed one package at a time. One unavailable package
+  no longer blocks `util-linux` or the other tools.
+- `reaver` and `wash` are no longer required. They are not in the Termux
+  repositories, and the WiFuX engine implements WPS in Python.
+- Python 3.14 hints now use `pkg upgrade -y && pkg install python`.
+
+### Tests
+
+- 44 unit tests, including the Termux `pkg` Python upgrade path and the
+  unavailable-package case.
+
 ## v1.0.1 - 2026-12-07
 
 ### Fixed

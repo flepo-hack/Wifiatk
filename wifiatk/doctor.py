@@ -1,7 +1,6 @@
 """Environment checks and safe, non-destructive fixes."""
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from . import config as cfgmod
 from . import engine as enginemod
@@ -24,8 +23,6 @@ TOOLS = (
     ("wpa_supplicant", "wpa_supplicant"),
     ("wpa_cli", "wpa_cli"),
     ("pixiewps", "pixiewps"),
-    ("reaver", "reaver"),
-    ("wash", "wash"),
     ("rfkill", "rfkill"),
     ("ip", "ip"),
 )
@@ -36,8 +33,6 @@ TERMUX_PACKAGES = {
     "wpa_supplicant": "wpa-supplicant",
     "wpa_cli": "wpa-supplicant",
     "pixiewps": "pixiewps",
-    "reaver": "reaver",
-    "wash": "reaver",
     "rfkill": "util-linux",
     "ip": "iproute2",
 }
@@ -249,7 +244,6 @@ def apply_fixes(config=None, ui=None, assume_yes=False, demo=False):
     missing = [name for name, binary in TOOLS if not which(binary)]
     packages = sorted({TERMUX_PACKAGES.get(name, name) for name in missing})
     if packages:
-        command = ["pkg", "install", "-y"] + packages
         if not assume_yes:
             if ui is None:
                 messages.append("missing packages: " + " ".join(packages))
@@ -258,41 +252,67 @@ def apply_fixes(config=None, ui=None, assume_yes=False, demo=False):
             ):
                 messages.append("skipped package install: " + " ".join(packages))
                 packages = []
-        if packages:
-            result = run(command, timeout=600)
-            messages.append("pkg install exit code {}".format(result.code))
-            if result.stderr:
+        for package in packages:
+            result = run(["pkg", "install", "-y", package], timeout=600)
+            messages.append("pkg install {} exit code {}".format(package, result.code))
+            if result.code != 0 and result.stderr:
                 messages.append(result.stderr.strip().splitlines()[-1])
 
     cfg = config or cfgmod.load_config()
     engine = enginemod.find_engine(cfg.get("engine_path"), cfg.get("python_cmd"), probe=True)
-    if not engine.ok:
-        if not assume_yes:
-            if ui is None:
-                messages.append("engine Python 3.14 is missing; install it with uv")
-                return messages
-            if not ui.confirm("Install Python 3.14 for the engine with uv now?", default=True):
-                messages.append("skipped Python 3.14 install")
-                return messages
+    if engine.ok:
+        return messages
+    if not engine.dir:
+        messages.append("WiFuX engine not found; reinstall WifiATK")
+        return messages
+    if not assume_yes:
+        if ui is None:
+            messages.append("engine Python 3.14 is missing; run: wifiatk doctor --fix")
+            return messages
+        if not ui.confirm("Install or upgrade Python 3.14 for the engine now?", default=True):
+            messages.append("skipped Python 3.14 install")
+            return messages
+
+    def try_pythons():
+        for candidate in (which("python3.14"), which("python3"), which("python")):
+            if not candidate:
+                continue
+            if enginemod.probe_engine(engine.dir, candidate, use_cache=False).ok:
+                cfg["python_cmd"] = candidate
+                cfgmod.save_config(cfg)
+                messages.append("engine Python set to {}".format(candidate))
+                return True
+        return False
+
+    installed = try_pythons()
+    if not installed:
+        result = run(["pkg", "update", "-y"], timeout=600)
+        messages.append("pkg update exit code {}".format(result.code))
+        result = run(["pkg", "install", "-y", "python"], timeout=900)
+        messages.append("pkg install python exit code {}".format(result.code))
+        if result.code != 0 and result.stderr:
+            messages.append(result.stderr.strip().splitlines()[-1])
+        installed = try_pythons()
+    if not installed:
+        result = run(["pkg", "upgrade", "-y", "python"], timeout=900)
+        messages.append("pkg upgrade python exit code {}".format(result.code))
+        if result.code != 0 and result.stderr:
+            messages.append(result.stderr.strip().splitlines()[-1])
+        installed = try_pythons()
+    if not installed:
         uv = which("uv")
-        if not uv:
-            result = run(["pkg", "install", "-y", "uv"], timeout=600)
-            messages.append("pkg install uv exit code {}".format(result.code))
-            uv = which("uv")
-        if not uv:
-            result = run(["pkg", "install", "-y", "python-pip"], timeout=600)
-            messages.append("pkg install python-pip exit code {}".format(result.code))
-            run(["python3", "-m", "pip", "install", "--user", "uv"], timeout=600)
-            local_uv = Path.home() / ".local" / "bin" / "uv"
-            uv = which("uv") or (str(local_uv) if local_uv.is_file() else None)
         if uv:
             result = run([uv, "python", "install", "3.14"], timeout=900)
             messages.append("uv python install 3.14 exit code {}".format(result.code))
+            if result.code != 0 and result.stderr:
+                messages.append(result.stderr.strip().splitlines()[-1])
             found = run([uv, "python", "find", "3.14"], timeout=30).stdout.strip()
-            if found:
+            if found and enginemod.probe_engine(engine.dir, found, use_cache=False).ok:
                 cfg["python_cmd"] = found
                 cfgmod.save_config(cfg)
                 messages.append("engine Python set to {}".format(found))
-        else:
-            messages.append("uv not found; install Python 3.14 manually")
+                return messages
+        messages.append(
+            "Termux Python is still older than 3.14. Run: pkg upgrade -y, then: wifiatk doctor --fix"
+        )
     return messages

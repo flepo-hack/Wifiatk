@@ -47,7 +47,7 @@ If the engine Python is missing, run:
 wifiatk doctor --fix
 ```
 
-It installs Python 3.14 through `uv` and configures the engine.
+It upgrades Termux's `python` package to 3.14 and configures the engine.
 
 ## 3. Install and update
 
@@ -247,7 +247,7 @@ Checks:
 - WiFuX engine path
 - compatible Python
 - wireless interfaces
-- `iw`, `iwlist`, `wpa_supplicant`, `wpa_cli`, `pixiewps`, `reaver`, `wash`, `rfkill`, `ip`
+- `iw`, `iwlist`, `wpa_supplicant`, `wpa_cli`, `pixiewps`, `rfkill`, `ip`
 - rfkill state
 - running `wpa_supplicant`
 - writable data directories
@@ -272,9 +272,8 @@ If none works:
 ```bash
 wifiatk doctor --fix
 # or manually:
-pkg install uv
-uv python install 3.14
-wifiatk config --python "$(uv python find 3.14)"
+pkg upgrade -y
+pkg install python
 wifiatk engine
 ```
 

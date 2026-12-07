@@ -62,6 +62,22 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Command", out)
 
+    def test_attack_dry_run_defaults_to_wlan0(self):
+        code, out = self.run_cli(
+            [
+                "attack",
+                "--bssid",
+                "AA:BB:CC:11:22:01",
+                "--mode",
+                "pixie",
+                "--dry-run",
+                "--yes",
+                "--authorized",
+            ]
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("wlan0", out)
+
     def test_attack_requires_terms_non_interactive(self):
         code, out = self.run_cli(
             ["attack", "--demo", "--bssid", "AA:BB:CC:11:22:01", "--mode", "pixie"]
@@ -71,14 +87,32 @@ class CliTests(unittest.TestCase):
 
     def test_root_wraps_command_with_su(self):
         with mock.patch("wifiatk.cli.is_root", return_value=False), mock.patch(
-            "wifiatk.cli.su_binary", return_value="/system/bin/su"
-        ), mock.patch("wifiatk.cli.subprocess.call", return_value=0) as call:
+            "wifiatk.cli.shutil.which", return_value=None
+        ), mock.patch("wifiatk.cli.su_binary", return_value="/system/bin/su"), mock.patch(
+            "wifiatk.cli.subprocess.call", return_value=0
+        ) as call:
             code, out = self.run_cli(["root", "version"])
         self.assertEqual(code, 0)
         argv = call.call_args[0][0]
         self.assertEqual(argv[0], "/system/bin/su")
         self.assertEqual(argv[1], "-c")
         self.assertIn("-m wifiatk version", argv[2])
+
+    def test_root_checks_terms_before_escalation(self):
+        with mock.patch("wifiatk.cli.is_root", return_value=False), mock.patch(
+            "wifiatk.cli.guard.ensure_terms", return_value=True
+        ) as ensure, mock.patch("wifiatk.cli.guard.confirm_ownership", return_value=True) as confirm, mock.patch(
+            "wifiatk.cli.shutil.which", return_value=None
+        ), mock.patch("wifiatk.cli.su_binary", return_value="/system/bin/su"), mock.patch(
+            "wifiatk.cli.subprocess.call", return_value=0
+        ) as call:
+            code, out = self.run_cli(["root", "attack", "--bssid", "AA:BB:CC:11:22:01", "--mode", "pixie"])
+        self.assertEqual(code, 0)
+        ensure.assert_called_once()
+        confirm.assert_called_once()
+        command_line = call.call_args[0][0][2]
+        self.assertNotIn("--yes", command_line)
+        self.assertIn("--authorized", command_line)
 
     def test_config_show(self):
         code, out = self.run_cli(["config", "--show"])

@@ -2,6 +2,30 @@
 
 All notable changes to WifiATK are documented here.
 
+## v1.0.1 - 2026-12-07
+
+### Fixed
+
+- `wifiatk doctor` no longer crashes on Android when `/proc/net/dev` is not
+  readable. Interface discovery now tolerates `PermissionError` and other
+  `OSError`s from sysfs and `/proc`.
+- `wifiatk root` now resolves the terms and ownership prompts **before**
+  escalating. Some `su` builds do not forward stdin to the child, which made
+  the child decline the terms even after the user typed `OWN`.
+- `wifiatk root` prefers `sudo` (when installed) over raw `su`, because
+  `sudo` preserves the terminal and environment more reliably.
+- `installer.sh` installs Python 3.14 with `uv` automatically when Termux's
+  `python3` is older. `wifiatk doctor --fix` does the same and re-runs the
+  checks afterwards.
+- `--dry-run` probes the real engine interpreter, and interface discovery
+  falls back to `wlan0` when Android restricts sysfs.
+- Root hints now point to `wifiatk root` instead of the fragile
+  `su -c 'wifiatk ...'`.
+
+### Tests
+
+- 42 unit tests, including restricted-`/proc` and pre-escalation root tests.
+
 ## v1.0.0 - 2026-12-07
 
 ### Added

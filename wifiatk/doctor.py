@@ -1,6 +1,7 @@
 """Environment checks and safe, non-destructive fixes."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from . import config as cfgmod
 from . import engine as enginemod
@@ -122,11 +123,14 @@ def run_checks(config=None, demo=False):
                 "Engine Python",
                 "ok" if engine.ok or demo else "fail",
                 "{} ({})".format(engine.python_version or "unknown", engine.python),
-                "" if engine.ok or demo else "WiFuX needs Python 3.14. Try: pkg install python or uv python install 3.14",
+                "" if engine.ok or demo else "WiFuX needs Python 3.14. Run: wifiatk doctor --fix",
             )
         )
 
-    interfaces = list_wireless_interfaces()
+    try:
+        interfaces = list_wireless_interfaces()
+    except OSError:
+        interfaces = []
     selected = cfg.get("iface") or (interfaces[0] if interfaces else "")
     checks.append(
         Check(
@@ -244,18 +248,51 @@ def apply_fixes(config=None, ui=None, assume_yes=False, demo=False):
 
     missing = [name for name, binary in TOOLS if not which(binary)]
     packages = sorted({TERMUX_PACKAGES.get(name, name) for name in missing})
-    if not packages:
-        return messages
-    command = ["pkg", "install", "-y"] + packages
-    if not assume_yes:
-        if ui is None:
-            messages.append("missing packages: " + " ".join(packages))
-            return messages
-        if not ui.confirm("Install missing packages now? ({})".format(" ".join(packages)), default=False):
-            messages.append("skipped package install: " + " ".join(packages))
-            return messages
-    result = run(command, timeout=600)
-    messages.append("pkg install exit code {}".format(result.code))
-    if result.stderr:
-        messages.append(result.stderr.strip().splitlines()[-1])
+    if packages:
+        command = ["pkg", "install", "-y"] + packages
+        if not assume_yes:
+            if ui is None:
+                messages.append("missing packages: " + " ".join(packages))
+            elif not ui.confirm(
+                "Install missing packages now? ({})".format(" ".join(packages)), default=False
+            ):
+                messages.append("skipped package install: " + " ".join(packages))
+                packages = []
+        if packages:
+            result = run(command, timeout=600)
+            messages.append("pkg install exit code {}".format(result.code))
+            if result.stderr:
+                messages.append(result.stderr.strip().splitlines()[-1])
+
+    cfg = config or cfgmod.load_config()
+    engine = enginemod.find_engine(cfg.get("engine_path"), cfg.get("python_cmd"), probe=True)
+    if not engine.ok:
+        if not assume_yes:
+            if ui is None:
+                messages.append("engine Python 3.14 is missing; install it with uv")
+                return messages
+            if not ui.confirm("Install Python 3.14 for the engine with uv now?", default=True):
+                messages.append("skipped Python 3.14 install")
+                return messages
+        uv = which("uv")
+        if not uv:
+            result = run(["pkg", "install", "-y", "uv"], timeout=600)
+            messages.append("pkg install uv exit code {}".format(result.code))
+            uv = which("uv")
+        if not uv:
+            result = run(["pkg", "install", "-y", "python-pip"], timeout=600)
+            messages.append("pkg install python-pip exit code {}".format(result.code))
+            run(["python3", "-m", "pip", "install", "--user", "uv"], timeout=600)
+            local_uv = Path.home() / ".local" / "bin" / "uv"
+            uv = which("uv") or (str(local_uv) if local_uv.is_file() else None)
+        if uv:
+            result = run([uv, "python", "install", "3.14"], timeout=900)
+            messages.append("uv python install 3.14 exit code {}".format(result.code))
+            found = run([uv, "python", "find", "3.14"], timeout=30).stdout.strip()
+            if found:
+                cfg["python_cmd"] = found
+                cfgmod.save_config(cfg)
+                messages.append("engine Python set to {}".format(found))
+        else:
+            messages.append("uv not found; install Python 3.14 manually")
     return messages

@@ -165,32 +165,47 @@ def run_root(args, timeout=30, non_interactive=True):
     return run(wrapped, timeout=timeout)
 
 
+def _proc_net_dev_interfaces():
+    """Read wireless-looking names from /proc/net/dev, tolerating Android restrictions."""
+    try:
+        path = Path("/proc/net/dev")
+        if not path.exists():
+            return set()
+        text = path.read_text(errors="ignore")
+    except OSError:
+        return set()
+    names = set()
+    for line in text.splitlines():
+        if ":" not in line:
+            continue
+        name = line.split(":", 1)[0].strip()
+        if name.startswith(("wlan", "wlp", "swlan")):
+            names.add(name)
+    return names
+
+
 def list_wireless_interfaces():
     """Return a sorted list of wireless interface names."""
     names = set()
     net_dir = Path("/sys/class/net")
     try:
-        for entry in net_dir.iterdir():
+        entries = list(net_dir.iterdir())
+    except OSError:
+        entries = []
+    for entry in entries:
+        try:
             if (entry / "wireless").exists() or (entry / "phy80211").exists():
                 names.add(entry.name)
-    except OSError:
-        pass
+        except OSError:
+            continue
     iw = which("iw")
     if iw:
         result = run([iw, "dev"], timeout=5)
         for match in re.finditer(r"Interface\s+(\S+)", result.stdout or ""):
             names.add(match.group(1))
     # Termux exposes wlan0 even when sysfs is restricted.
-    if not names and Path("/proc/net/dev").exists():
-        try:
-            for line in Path("/proc/net/dev").read_text(errors="ignore").splitlines():
-                if ":" not in line:
-                    continue
-                name = line.split(":", 1)[0].strip()
-                if name.startswith(("wlan", "wlp", "swlan")):
-                    names.add(name)
-        except OSError:
-            pass
+    if not names:
+        names.update(_proc_net_dev_interfaces())
     return sorted(names)
 
 

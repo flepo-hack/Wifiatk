@@ -38,6 +38,17 @@ su -c id
 wifiatk doctor
 ```
 
+WifiATK asks for root only when a scan or attack needs it. You can run the
+whole session as root with `wifiatk root`, but it is optional.
+
+If the engine Python is missing, run:
+
+```bash
+wifiatk doctor --fix
+```
+
+It installs Python 3.14 through `uv` and configures the engine.
+
 ## 3. Install and update
 
 ```bash
@@ -259,8 +270,8 @@ order:
 If none works:
 
 ```bash
-pkg install python
-# or
+wifiatk doctor --fix
+# or manually:
 pkg install uv
 uv python install 3.14
 wifiatk config --python "$(uv python find 3.14)"

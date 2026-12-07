@@ -6,7 +6,7 @@ A friendlier Termux front-end for the [WiFuX](https://github.com/msrofficial/WiF
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Termux%20%2F%20Android-green)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.1-orange)](CHANGELOG.md)
 
 ![WifiATK dashboard](screenshots/wifiatk-dashboard.png)
 
@@ -99,15 +99,20 @@ cd Wifiatk
 bash install.sh
 ```
 
-After installation, `wifiatk` works from any directory.
+After installation, `wifiatk` works from any directory. The menu and all
+prompts run as your Termux user; WifiATK escalates only the scan or attack
+command. `wifiatk root` is optional and runs the whole session as root.
+
+If Python 3.14 is missing, run `wifiatk doctor --fix`. It installs Python
+3.14 through `uv` and points WifiATK at it.
 
 ### Quick start
 
 ```bash
 wifiatk doctor            # environment check
-wifiatk                   # interactive menu
-wifiatk root scan      # scan (root required)
-wifiatk root           # guided flow (root required)
+wifiatk                   # interactive menu (asks root only when needed)
+wifiatk root              # optional: run the whole session as root
+wifiatk root scan         # scan through root
 wifiatk web --demo        # dashboard preview, no root
 ```
 
@@ -213,8 +218,8 @@ The WiFuX `main.py` is distributed as a marshalled code object. It loads with
 Python 3.14. If `wifiatk engine` reports `bad marshal data`:
 
 ```bash
-pkg install python
-# or, if Termux ships an older Python:
+wifiatk doctor --fix
+# or manually:
 pkg install uv
 uv python install 3.14
 wifiatk config --python "$(uv python find 3.14)"

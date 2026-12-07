@@ -97,21 +97,23 @@ Tarkista root:
 Jos root puuttuu, WifiATK näyttää ohjeen. Älä yritä kiertää rootin
 puuttumista. WiFuX tarvitsee sen wpa_supplicantin ja wlan0:n hallintaan.
 
+WifiATK kysyy rootin vasta skannauksessa tai hyökkäyksessä. Koko istunto
+rootina onnistuu komennolla:
+
+  wifiatk root
+
 Tarkista ympäristö:
 
   wifiatk doctor
 
-Python 3.14:n asennus Termuxissa:
+Python 3.14:n asennus:
 
-  pkg install python
+  wifiatk doctor --fix
 
-Jos Termuxin python on vanhempi, asenna uv ja sillä Python 3.14:
+Tai käsin:
 
   pkg install uv
   uv python install 3.14
-
-Kerro WifiATK:lle käytettävä Python:
-
   wifiatk config --python $(uv python find 3.14)""",
             "en": """You need:
 
@@ -127,21 +129,23 @@ Check root:
 If root is missing, WifiATK shows guidance. Do not try to bypass the
 root requirement. WiFuX needs it to control wpa_supplicant and wlan0.
 
+WifiATK asks for root only when a scan or attack needs it. To run the
+whole session as root:
+
+  wifiatk root
+
 Check the environment:
 
   wifiatk doctor
 
-Install Python 3.14 in Termux:
+Install Python 3.14:
 
-  pkg install python
+  wifiatk doctor --fix
 
-If Termux ships an older Python, install uv and use it:
+Or manually:
 
   pkg install uv
   uv python install 3.14
-
-Tell WifiATK which Python to use:
-
   wifiatk config --python $(uv python find 3.14)""",
         },
     },
@@ -452,8 +456,7 @@ watch the log live. The attack always requires authorization confirmation.""",
   Poista GPS/Location. Kytke WiFi pois/päälle. Siirry lähemmäs.
 
 "bad marshal data"
-  WiFuX-moottori tarvitsee Python 3.14:n. Tarkista: wifiatk doctor
-  Asenna: pkg install python tai uv python install 3.14
+  WiFuX-moottori tarvitsee Python 3.14:n. Aja: wifiatk doctor --fix
 
 Reititin lukittuu
   Odota lukon vanhenemista. Käytä --lock-delay 120 tai -L harkiten.
@@ -480,8 +483,7 @@ Kaikki lokit:
   Disable GPS/Location. Toggle WiFi. Move closer.
 
 \"bad marshal data\"
-  The WiFuX engine needs Python 3.14. Check: wifiatk doctor
-  Install: pkg install python or uv python install 3.14
+  The WiFuX engine needs Python 3.14. Run: wifiatk doctor --fix
 
 Router keeps locking
   Wait for the lock to expire. Use --lock-delay 120 or -L with care.

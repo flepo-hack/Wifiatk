@@ -233,8 +233,8 @@ STRINGS = {
     "doctor.engine_missing": {"fi": "WiFuX-moottoria ei löytynyt.", "en": "WiFuX engine not found."},
     "doctor.python_ok": {"fi": "Yhteensopiva Python: {version}", "en": "Compatible Python: {version}"},
     "doctor.python_bad": {
-        "fi": "WiFuX tarvitsee Python 3.14:n (marshal-muoto). Asenna: pkg install python tai uv python install 3.14",
-        "en": "WiFuX needs Python 3.14 (marshal format). Install: pkg install python or uv python install 3.14",
+        "fi": "WiFuX tarvitsee Python 3.14:n (marshal-muoto). Aja: wifiatk doctor --fix tai: pkg install uv && uv python install 3.14",
+        "en": "WiFuX needs Python 3.14 (marshal format). Run: wifiatk doctor --fix, or: pkg install uv && uv python install 3.14",
     },
     "doctor.iface_ok": {"fi": "Langaton liittymä: {iface}", "en": "Wireless interface: {iface}"},
     "doctor.iface_missing": {"fi": "Ei langatonta liittymää. Kytke WiFi päälle.", "en": "No wireless interface. Turn WiFi on."},
@@ -245,11 +245,11 @@ STRINGS = {
         "en": "wpa_supplicant is running. WiFuX may need it stopped.",
     },
     "doctor.fix_dirs": {"fi": "Luodaan tarvittavat hakemistot.", "en": "Creating required directories."},
-    "doctor.fix_done": {"fi": "Korjaukset valmiit. Aja tarkistus uudelleen.", "en": "Fixes applied. Run the check again."},
+    "doctor.fix_done": {"fi": "Korjaukset valmiit.", "en": "Fixes applied."},
     "doctor.suggest": {"fi": "Ehdotus", "en": "Suggestion"},
     "doctor.install_hint": {
-        "fi": "Asenna puuttuvat: pkg install root-repo iw wpa-supplicant pixiewps",
-        "en": "Install missing: pkg install root-repo iw wpa-supplicant pixiewps",
+        "fi": "Korjaa puuttuvat: wifiatk doctor --fix (asentaa työkalut ja Python 3.14:n uv:lla)",
+        "en": "Fix missing pieces: wifiatk doctor --fix (installs tools and Python 3.14 via uv)",
     },
 
     # Help

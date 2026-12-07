@@ -1,5 +1,7 @@
 import unittest
+from unittest import mock
 
+from wifiatk import system
 from wifiatk.system import (
     Network,
     demo_networks,
@@ -89,6 +91,23 @@ class ScanParserTests(unittest.TestCase):
         self.assertFalse(is_valid_bssid("AA:BB:CC:DD:EE"))
         self.assertEqual(normalize_bssid("AA:BB:CC:DD:EE:FF"), "aa:bb:cc:dd:ee:ff")
         self.assertEqual(normalize_bssid("nope"), "")
+
+    def test_proc_net_dev_tolerates_permission_error(self):
+        with mock.patch("pathlib.Path.exists", side_effect=PermissionError):
+            self.assertEqual(system._proc_net_dev_interfaces(), set())
+
+    def test_proc_net_dev_parses_wireless_names(self):
+        sample = "Inter-|   Receive\n face |bytes\n  wlan0: 1 2 3\n  swlan0: 4 5 6\n  eth0: 7 8 9\n"
+        with mock.patch("pathlib.Path.exists", return_value=True), mock.patch(
+            "pathlib.Path.read_text", return_value=sample
+        ):
+            self.assertEqual(system._proc_net_dev_interfaces(), {"wlan0", "swlan0"})
+
+    def test_interface_list_survives_restricted_proc(self):
+        with mock.patch("wifiatk.system.which", return_value=None), mock.patch(
+            "pathlib.Path.iterdir", side_effect=PermissionError
+        ), mock.patch("pathlib.Path.exists", side_effect=PermissionError):
+            self.assertEqual(system.list_wireless_interfaces(), [])
 
     def test_demo_networks(self):
         networks = demo_networks()

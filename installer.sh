@@ -40,7 +40,24 @@ if [ "$TERMUX" -eq 1 ]; then
     pkg install -y git python iw wireless-tools wpa-supplicant pixiewps >/dev/null 2>&1 || {
       warn "Some packages could not be installed. Run 'wifiatk doctor' afterwards."
     }
+    pkg install -y sudo >/dev/null 2>&1 || true
     ok "Termux dependencies checked."
+
+    if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info[:2] >= (3, 14) else 1)' >/dev/null 2>&1; then
+      info "Installing Python 3.14 for the WiFuX engine..."
+      if ! command -v uv >/dev/null 2>&1; then
+        pkg install -y uv >/dev/null 2>&1 || true
+      fi
+      if ! command -v uv >/dev/null 2>&1; then
+        pkg install -y python-pip >/dev/null 2>&1 || true
+        python3 -m pip install --user uv >/dev/null 2>&1 || true
+      fi
+      if command -v uv >/dev/null 2>&1; then
+        uv python install 3.14 >/dev/null 2>&1 || warn "Python 3.14 install failed. Run: wifiatk doctor --fix"
+      else
+        warn "uv not available. Run: pkg install uv && uv python install 3.14"
+      fi
+    fi
   else
     warn "pkg not found; skipping package installation."
   fi
@@ -80,7 +97,8 @@ bash "$INSTALL_DIR/install.sh" || {
 printf "\n${GREEN}All done.${RESET}\n"
 printf "Next steps:\n"
 printf "  1. wifiatk doctor\n"
-printf "  2. wifiatk root          (root is required for scanning and attacks)\n"
-printf "  3. wifiatk web --demo       (preview the dashboard without root)\n"
+printf "  2. wifiatk                  (menu; asks root only when needed)\n"
+printf "  3. wifiatk root             (optional: whole session as root)\n"
+printf "  4. wifiatk web --demo       (preview the dashboard without root)\n"
 printf "\n"
 printf "Read the guide: wifiatk help\n"

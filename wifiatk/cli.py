@@ -207,7 +207,8 @@ def resolve_iface(ctx, requested=None):
     interfaces = list_wireless_interfaces()
     if interfaces:
         return interfaces[0]
-    return "wlan0" if ctx.demo else ""
+    # Android always exposes wlan0 even when sysfs/iw discovery is restricted.
+    return "wlan0"
 
 
 def _iface_label(net):
@@ -334,7 +335,7 @@ def run_attack(ctx, iface, network, mode, options, authorized=False):
         if not _root_ready(ctx):
             return 1
 
-    engine = enginemod.find_engine(ctx.cfg.get("engine_path"), ctx.cfg.get("python_cmd"), probe=not ctx.dry_run)
+    engine = enginemod.find_engine(ctx.cfg.get("engine_path"), ctx.cfg.get("python_cmd"), probe=True)
     if not engine.ok and not ctx.dry_run:
         ctx.ui.err(ctx.ui.t("attack.no_engine"))
         if engine.error:
@@ -507,7 +508,7 @@ def cmd_resume(ctx, args):
             return 1
         if not _root_ready(ctx):
             return 1
-    engine = enginemod.find_engine(ctx.cfg.get("engine_path"), ctx.cfg.get("python_cmd"), probe=not ctx.dry_run)
+    engine = enginemod.find_engine(ctx.cfg.get("engine_path"), ctx.cfg.get("python_cmd"), probe=True)
     if not engine.ok and not ctx.dry_run:
         ctx.ui.err(ctx.ui.t("attack.no_engine"))
         return 1
@@ -583,6 +584,11 @@ def cmd_doctor(ctx, args):
         for message in messages:
             ctx.ui.info(message)
         ctx.ui.ok(ctx.ui.t("doctor.fix_done"))
+        if not args.json:
+            result = doctormod.run_checks(ctx.cfg, demo=ctx.demo)
+            checks = result["checks"]
+            ctx.ui.write("")
+            doctormod.print_report(ctx.ui, checks, lang=ctx.lang)
     return 0 if not any(c.status == "fail" for c in checks) else 1
 
 
@@ -689,6 +695,14 @@ def cmd_terms(ctx, args):
     return 0
 
 
+def _option_value(items, name):
+    try:
+        index = items.index(name)
+    except ValueError:
+        return ""
+    return items[index + 1] if index + 1 < len(items) else ""
+
+
 def cmd_root(ctx, args):
     inner = list(getattr(args, "root_args", []) or [])
     if inner and inner[0] == "--":
@@ -700,6 +714,28 @@ def cmd_root(ctx, args):
     if is_root():
         ctx.ui.ok(ctx.ui.t("root.already"))
         return main(inner)
+
+    # Resolve every interactive prompt before escalating. Some su builds do
+    # not forward stdin to the child, which would make the child decline.
+    dry_run = "--dry-run" in inner
+    terms_needed = inner[0] in ("menu", "guided", "attack", "auto", "resume")
+    if not dry_run and terms_needed and not guard.terms_accepted(ctx.cfg):
+        if not guard.ensure_terms(
+            ctx.cfg, ctx.ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive
+        ):
+            return 1
+    if not dry_run and inner[0] in ("attack", "resume") and "--authorized" not in inner:
+        target = _option_value(inner, "--ssid") or _option_value(inner, "--bssid")
+        if not guard.confirm_ownership(
+            target,
+            ctx.ui,
+            assume_yes=ctx.assume_yes,
+            authorized=False,
+            interactive=ctx.interactive,
+        ):
+            return 1
+        inner.append("--authorized")
+
     python = sys.executable or "python3"
     repo = str(REPO_ROOT)
     exports = ["export PYTHONPATH={}".format(shlex.quote(repo))]
@@ -717,12 +753,12 @@ def cmd_root(ctx, args):
         " ".join(shlex.quote(str(item)) for item in inner),
     )
     ctx.ui.info(ctx.ui.t("root.starting"))
-    su = su_binary()
-    if su:
-        return subprocess.call([su, "-c", command_line])
     sudo = shutil.which("sudo")
     if sudo:
         return subprocess.call([sudo, "-E", "sh", "-c", command_line])
+    su = su_binary()
+    if su:
+        return subprocess.call([su, "-c", command_line])
     ctx.ui.err(ctx.ui.t("root.missing"))
     return 1
 
@@ -1009,7 +1045,9 @@ def about_flow(ctx):
 
 def interactive(ctx):
     ui = ctx.ui
-    if not guard.ensure_terms(ctx.cfg, ui, assume_yes=ctx.assume_yes):
+    if not guard.ensure_terms(
+        ctx.cfg, ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive
+    ):
         return 1
     while True:
         ui.clear()

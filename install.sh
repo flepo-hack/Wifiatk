@@ -95,10 +95,11 @@ ok "Installed bash completion"
 printf "\n"
 printf "${GREEN}WifiATK is installed.${RESET}\n"
 printf "  wifiatk doctor      check root, tools and the engine\n"
-printf "  wifiatk             open the interactive menu\n"
+printf "  wifiatk             open the interactive menu (root only when needed)\n"
+printf "  wifiatk root        run the whole session as root\n"
 printf "  wifiatk web --demo  preview the dashboard without root\n"
 printf "\n"
 printf "${YELLOW}Safety:${RESET} only test networks you own or have written permission to test.\n"
-if ! command -v python3.14 >/dev/null 2>&1; then
-  warn "The WiFuX engine needs Python 3.14. Run 'wifiatk doctor' for details."
+if ! command -v python3.14 >/dev/null 2>&1 && ! (command -v uv >/dev/null 2>&1 && uv python find 3.14 >/dev/null 2>&1); then
+  warn "The WiFuX engine needs Python 3.14. Run 'wifiatk doctor --fix'."
 fi

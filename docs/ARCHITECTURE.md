@@ -47,6 +47,11 @@ argparse
   -> reports hint
 ```
 
+`wifiatk root` resolves the terms and ownership prompts in the Termux user's
+process, then re-execs only the selected command through `sudo -E` or `su -c`.
+This keeps stdin and the config path intact on `su` builds that do not forward
+stdin to the child.
+
 ## Data flow: web attack
 
 ```

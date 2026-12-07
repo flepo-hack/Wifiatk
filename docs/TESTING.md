@@ -11,7 +11,7 @@ cd /workspace/project/Wifiatk
 python3 -m unittest discover -s tests -v
 ```
 
-Expected: `Ran 37 tests ... OK`.
+Expected: `Ran 42 tests ... OK`.
 
 Coverage:
 
@@ -86,6 +86,8 @@ Run these on a rooted Android device with Termux:
 
 - [ ] `su -c id` returns `uid=0`.
 - [ ] `wifiatk doctor` shows root, `su`, engine and Python 3.14 as OK.
+- [ ] `wifiatk doctor` does not crash when `/proc/net/dev` is restricted.
+- [ ] `wifiatk root` accepts the terms before asking for root.
 - [ ] `wifiatk scan` lists real networks with WPS tags.
 - [ ] `wifiatk attack --bssid <own router> --mode pixie --dry-run` prints the
       exact command.
@@ -96,7 +98,7 @@ Run these on a rooted Android device with Termux:
 - [ ] `wifiatk web` opens on the phone browser and the token is required.
 - [ ] Language toggle changes the UI and survives a reload.
 - [ ] The ownership confirmation rejects a wrong SSID.
-- [ ] `wifiatk doctor --fix` creates missing directories.
+- [ ] `wifiatk doctor --fix` creates missing directories and installs Python 3.14 with uv.
 
 Record the device model, Android version, Termux version, engine version and
 the exact command used. Do not paste real credentials into an issue.

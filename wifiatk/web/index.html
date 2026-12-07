@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>WifiATK // WPS audit console</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">W<span>/</span>ATK</div>
+      <div class="brand-text">
+        <h1>WifiATK</h1>
+        <p data-i18n="tagline">WPS audit console for Termux</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="status-pill" class="pill"><span class="dot"></span><span id="status-text">...</span></span>
+      <button id="lang-toggle" class="btn ghost small" type="button" aria-label="Switch language">FI</button>
+      <button id="help-open" class="btn ghost small" type="button" aria-label="Help">?</button>
+    </div>
+  </header>
+
+  <div class="safety" role="note">
+    <strong data-i18n="safety_title">Authorized use only.</strong>
+    <span data-i18n="safety_body">Scan and attack only networks you own or have written permission to test.</span>
+  </div>
+
+  <main class="grid">
+    <aside class="col-left">
+      <section class="panel" aria-labelledby="status-title">
+        <div class="panel-head">
+          <h2 id="status-title" data-i18n="status_title">Environment</h2>
+          <button id="refresh-status" class="btn ghost small" type="button" data-i18n="refresh">Refresh</button>
+        </div>
+        <dl class="kv" id="status-list">
+          <div><dt data-i18n="root">Root</dt><dd id="kv-root">...</dd></div>
+          <div><dt data-i18n="interface">Interface</dt><dd id="kv-iface">...</dd></div>
+          <div><dt data-i18n="engine">Engine</dt><dd id="kv-engine">...</dd></div>
+          <div><dt data-i18n="python">Python</dt><dd id="kv-python">...</dd></div>
+          <div><dt data-i18n="terms">Terms</dt><dd id="kv-terms">...</dd></div>
+        </dl>
+        <label class="field">
+          <span data-i18n="choose_iface">Wireless interface</span>
+          <select id="iface-select"></select>
+        </label>
+      </section>
+
+      <section class="panel" aria-labelledby="target-title">
+        <div class="panel-head">
+          <h2 id="target-title" data-i18n="target_title">Target</h2>
+          <span id="target-badge" class="badge muted" data-i18n="none">none</span>
+        </div>
+        <div id="target-empty" class="empty" data-i18n="target_empty">Pick a network from the scan table.</div>
+        <div id="target-details" class="target-details" hidden>
+          <div class="target-ssid" id="target-ssid">-</div>
+          <div class="target-meta" id="target-meta">-</div>
+        </div>
+
+        <fieldset class="modes">
+          <legend data-i18n="mode">Attack mode</legend>
+          <label class="mode-card">
+            <input type="radio" name="mode" value="pixie" checked>
+            <span class="mode-title" data-i18n="mode_pixie">Pixie Dust</span>
+            <span class="mode-desc" data-i18n="mode_pixie_desc">Fast. Try this first.</span>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="mode" value="brute">
+            <span class="mode-title" data-i18n="mode_brute">Bruteforce</span>
+            <span class="mode-desc" data-i18n="mode_brute_desc">Slow. Can lock the router.</span>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="mode" value="pbc">
+            <span class="mode-title" data-i18n="mode_pbc">PBC</span>
+            <span class="mode-desc" data-i18n="mode_pbc_desc">Push-button. Rarely useful.</span>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="mode" value="auto">
+            <span class="mode-title" data-i18n="mode_auto">Auto sweep</span>
+            <span class="mode-desc" data-i18n="mode_auto_desc">Try every WPS network once.</span>
+          </label>
+        </fieldset>
+
+        <div class="options">
+          <label><input type="checkbox" id="opt-report" checked> <span data-i18n="opt_report">HTML report</span></label>
+          <label><input type="checkbox" id="opt-check"> <span data-i18n="opt_check">Check vulnerability</span></label>
+          <label><input type="checkbox" id="opt-signal"> <span data-i18n="opt_signal">Signal analysis</span></label>
+          <label><input type="checkbox" id="opt-mac"> <span data-i18n="opt_mac">Change MAC</span></label>
+          <label><input type="checkbox" id="opt-force"> <span data-i18n="opt_force">Pixie force</span></label>
+          <label><input type="checkbox" id="opt-locks"> <span data-i18n="opt_locks">Ignore locks</span></label>
+        </div>
+
+        <label class="field">
+          <span data-i18n="confirm_label">Confirm authorization: type the SSID or OWN</span>
+          <input id="confirm-input" type="text" autocomplete="off" spellcheck="false" placeholder="OWN">
+        </label>
+
+        <div class="actions">
+          <button id="preview-btn" class="btn ghost" type="button" data-i18n="preview">Preview command</button>
+          <button id="run-btn" class="btn primary" type="button" data-i18n="run">Run attack</button>
+        </div>
+        <p class="fineprint" data-i18n="run_note">The engine runs locally. Stop it with Ctrl+C in the terminal.</p>
+      </section>
+    </aside>
+
+    <section class="col-right">
+      <section class="panel" aria-labelledby="scan-title">
+        <div class="panel-head">
+          <h2 id="scan-title" data-i18n="scan_title">Nearby networks</h2>
+          <div class="scan-actions">
+            <label class="inline"><input type="checkbox" id="wps-only"> <span data-i18n="wps_only">WPS only</span></label>
+            <button id="scan-btn" class="btn primary" type="button" data-i18n="scan">Scan</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="scan-table">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col" data-i18n="ssid">SSID</th>
+                <th scope="col" data-i18n="bssid">BSSID</th>
+                <th scope="col" data-i18n="ch">Ch</th>
+                <th scope="col" data-i18n="signal">Signal</th>
+                <th scope="col" data-i18n="wps">WPS</th>
+                <th scope="col" data-i18n="lock">Lock</th>
+                <th scope="col" data-i18n="security">Security</th>
+                <th scope="col" data-i18n="device">Device</th>
+                <th scope="col"><span class="sr-only" data-i18n="action">Action</span></th>
+              </tr>
+            </thead>
+            <tbody id="scan-body">
+              <tr><td colspan="10" class="empty" data-i18n="scan_empty">No scan yet. Press Scan.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="scan-note" class="fineprint"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="console-title">
+        <div class="panel-head">
+          <h2 id="console-title" data-i18n="console_title">Live output</h2>
+          <div class="console-actions">
+            <span id="job-state" class="badge muted" data-i18n="idle">idle</span>
+            <button id="clear-console" class="btn ghost small" type="button" data-i18n="clear">Clear</button>
+          </div>
+        </div>
+        <pre id="console" aria-live="polite" aria-atomic="false">WifiATK ready.
+</pre>
+      </section>
+
+      <section class="panel" aria-labelledby="reports-title">
+        <div class="panel-head">
+          <h2 id="reports-title" data-i18n="reports_title">Results</h2>
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="reports" role="tab" aria-selected="true" data-i18n="tab_reports">Reports</button>
+            <button class="tab" data-tab="cracked" role="tab" aria-selected="false" data-i18n="tab_cracked">Cracked</button>
+            <button class="tab" data-tab="sessions" role="tab" aria-selected="false" data-i18n="tab_sessions">Sessions</button>
+          </div>
+        </div>
+        <div id="reports-content" class="reports-content"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <span>WifiATK <span id="version">1.0.0</span></span>
+    <span data-i18n="footer_local">Local only. No telemetry.</span>
+    <a href="https://github.com/msrofficial/WiFuX" target="_blank" rel="noreferrer">WiFuX engine</a>
+  </footer>
+
+  <dialog id="terms-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2 data-i18n="terms_title">Authorized use</h2>
+      <p data-i18n="terms_body">WifiATK audits WPS settings on networks you own or are authorized to test. Unauthorized access is a crime.</p>
+      <label class="field">
+        <span data-i18n="terms_confirm">Type OWN to confirm you have permission</span>
+        <input id="terms-input" type="text" autocomplete="off" spellcheck="false" placeholder="OWN">
+      </label>
+      <div class="actions">
+        <button id="terms-cancel" class="btn ghost" type="button" data-i18n="cancel">Cancel</button>
+        <button id="terms-accept" class="btn primary" type="button" data-i18n="accept">Accept</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="help-dialog">
+    <div class="dialog-body help-layout">
+      <div class="help-nav">
+        <h2 data-i18n="help_title">Guide</h2>
+        <div id="help-sections" class="help-sections"></div>
+      </div>
+      <div class="help-content">
+        <pre id="help-body"></pre>
+        <button id="help-close" class="btn ghost" type="button" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

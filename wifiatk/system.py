@@ -1,0 +1,459 @@
+"""System discovery, root helpers and WPS scan parsing."""
+
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+SU_PATHS = (
+    "/system/bin/su",
+    "/debug_ramdisk/su",
+    "/system/xbin/su",
+    "/sbin/su",
+    "/su/bin/su",
+    "/magisk/.core/bin/su",
+)
+
+
+@dataclass
+class CommandResult:
+    args: list
+    code: int
+    stdout: str = ""
+    stderr: str = ""
+    error: str = ""
+
+    @property
+    def ok(self):
+        return self.code == 0 and not self.error
+
+
+@dataclass
+class Network:
+    bssid: str
+    ssid: str = ""
+    freq: int = 0
+    channel: int = 0
+    signal: int = 0
+    wps: bool = False
+    wps_locked: object = None
+    wps_version: str = ""
+    security: str = ""
+    model: str = ""
+    device_name: str = ""
+    manufacturer: str = ""
+    band: str = ""
+
+    def as_dict(self):
+        return {
+            "bssid": self.bssid,
+            "ssid": self.ssid,
+            "freq": self.freq,
+            "channel": self.channel,
+            "signal": self.signal,
+            "wps": self.wps,
+            "wps_locked": self.wps_locked,
+            "wps_version": self.wps_version,
+            "security": self.security,
+            "model": self.model,
+            "device_name": self.device_name,
+            "manufacturer": self.manufacturer,
+            "band": self.band,
+        }
+
+
+@dataclass
+class ScanResult:
+    networks: list = field(default_factory=list)
+    source: str = ""
+    error: str = ""
+    demo: bool = False
+
+    def as_dict(self):
+        return {
+            "networks": [n.as_dict() for n in self.networks],
+            "source": self.source,
+            "error": self.error,
+            "demo": self.demo,
+        }
+
+
+def run(args, timeout=20, stdin_text=None, env=None):
+    try:
+        proc = subprocess.run(
+            args,
+            input=stdin_text,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout,
+            env=env,
+        )
+        return CommandResult(list(args), proc.returncode, proc.stdout, proc.stderr)
+    except FileNotFoundError as exc:
+        return CommandResult(list(args), 127, error=str(exc))
+    except subprocess.TimeoutExpired as exc:
+        return CommandResult(
+            list(args),
+            124,
+            stdout=(exc.stdout or "") if isinstance(exc.stdout, str) else "",
+            stderr=(exc.stderr or "") if isinstance(exc.stderr, str) else "",
+            error="timeout",
+        )
+    except OSError as exc:
+        return CommandResult(list(args), 1, error=str(exc))
+
+
+def which(name):
+    return shutil.which(name)
+
+
+def is_termux():
+    prefix = os.environ.get("PREFIX", "")
+    return "com.termux" in prefix or os.path.isdir("/data/data/com.termux/files/usr")
+
+
+def is_root():
+    try:
+        return os.geteuid() == 0
+    except AttributeError:
+        return False
+
+
+def su_binary():
+    found = shutil.which("su")
+    if found:
+        return found
+    for path in SU_PATHS:
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def sudo_available():
+    sudo = shutil.which("sudo")
+    if not sudo:
+        return False
+    result = run([sudo, "-n", "true"], timeout=5)
+    return result.code == 0
+
+
+def root_command(args, non_interactive=True):
+    """Wrap *args* so they run as root, or return None when impossible."""
+    if is_root():
+        return list(args)
+    sudo = shutil.which("sudo")
+    if sudo and (not non_interactive or sudo_available()):
+        prefix = [sudo, "-n"] if non_interactive else [sudo]
+        return prefix + list(args)
+    su = su_binary()
+    if su:
+        return [su, "-c", shlex.join([str(a) for a in args])]
+    if sudo:
+        return [sudo, "-n"] + list(args)
+    return None
+
+
+def run_root(args, timeout=30, non_interactive=True):
+    wrapped = root_command(args, non_interactive=non_interactive)
+    if wrapped is None:
+        return CommandResult(list(args), 1, error="no-root")
+    return run(wrapped, timeout=timeout)
+
+
+def list_wireless_interfaces():
+    """Return a sorted list of wireless interface names."""
+    names = set()
+    net_dir = Path("/sys/class/net")
+    try:
+        for entry in net_dir.iterdir():
+            if (entry / "wireless").exists() or (entry / "phy80211").exists():
+                names.add(entry.name)
+    except OSError:
+        pass
+    iw = which("iw")
+    if iw:
+        result = run([iw, "dev"], timeout=5)
+        for match in re.finditer(r"Interface\s+(\S+)", result.stdout or ""):
+            names.add(match.group(1))
+    # Termux exposes wlan0 even when sysfs is restricted.
+    if not names and Path("/proc/net/dev").exists():
+        try:
+            for line in Path("/proc/net/dev").read_text(errors="ignore").splitlines():
+                if ":" not in line:
+                    continue
+                name = line.split(":", 1)[0].strip()
+                if name.startswith(("wlan", "wlp", "swlan")):
+                    names.add(name)
+        except OSError:
+            pass
+    return sorted(names)
+
+
+def interface_state(iface):
+    state = {"name": iface, "up": False, "operstate": "unknown", "mac": ""}
+    base = Path("/sys/class/net") / iface
+    try:
+        state["operstate"] = (base / "operstate").read_text().strip()
+        state["up"] = state["operstate"] in ("up", "unknown")
+    except OSError:
+        pass
+    try:
+        state["mac"] = (base / "address").read_text().strip()
+    except OSError:
+        pass
+    return state
+
+
+def rfkill_blocked():
+    rfkill = which("rfkill")
+    if not rfkill:
+        return None
+    result = run([rfkill, "list", "wifi"], timeout=5)
+    if not result.ok:
+        return None
+    return "Soft blocked: yes" in result.stdout or "Hard blocked: yes" in result.stdout
+
+
+def wpa_supplicant_running():
+    result = run(["pgrep", "-x", "wpa_supplicant"], timeout=5)
+    return result.code == 0
+
+
+def is_valid_bssid(value):
+    return bool(re.fullmatch(r"(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}", (value or "").strip()))
+
+
+def normalize_bssid(value):
+    value = (value or "").strip().lower()
+    return value if is_valid_bssid(value) else ""
+
+
+def freq_to_channel(freq):
+    try:
+        freq = int(freq)
+    except (TypeError, ValueError):
+        return 0
+    if 2412 <= freq <= 2472:
+        return (freq - 2407) // 5
+    if freq == 2484:
+        return 14
+    if 5000 <= freq <= 5895:
+        return (freq - 5000) // 5
+    if 5955 <= freq <= 7115:
+        return (freq - 5950) // 5
+    return 0
+
+
+def freq_to_band(freq):
+    try:
+        freq = int(freq)
+    except (TypeError, ValueError):
+        return ""
+    if 2400 <= freq < 2500:
+        return "2.4 GHz"
+    if 5000 <= freq < 5925:
+        return "5 GHz"
+    if 5925 <= freq <= 7125:
+        return "6 GHz"
+    return ""
+
+
+def _security_from_block(lines):
+    joined = "\n".join(lines)
+    if "WPA3" in joined or "SAE" in joined:
+        return "WPA3"
+    if "RSN" in joined:
+        return "WPA2"
+    if "WPA:" in joined:
+        return "WPA"
+    if "Privacy" in joined or "Encryption key:on" in joined:
+        return "WEP/Other"
+    return "Open"
+
+
+def parse_iw_scan(text):
+    networks = []
+    current = None
+    for raw in (text or "").splitlines():
+        line = raw.rstrip()
+        bss = re.match(r"^BSS\s+([0-9a-fA-F:]{17})", line)
+        if bss:
+            if current:
+                networks.append(current)
+            current = Network(bssid=bss.group(1).lower())
+            continue
+        if current is None:
+            continue
+        stripped = line.strip()
+        field = stripped.lstrip("* ").strip()
+        if stripped.startswith("freq:"):
+            value = stripped.split(":", 1)[1].strip()
+            current.freq = int(float(value)) if value else 0
+            current.channel = freq_to_channel(current.freq)
+            current.band = freq_to_band(current.freq)
+        elif stripped.startswith("signal:"):
+            match = re.search(r"(-?\d+(?:\.\d+)?)", stripped)
+            if match:
+                current.signal = int(float(match.group(1)))
+        elif stripped.startswith("SSID:"):
+            current.ssid = stripped.split(":", 1)[1].strip()
+        elif stripped.startswith("WPS:"):
+            current.wps = True
+            version = re.search(r"Version:\s*([0-9.]+)", stripped)
+            if version:
+                current.wps_version = version.group(1)
+        elif "AP setup locked:" in stripped:
+            value = stripped.split(":", 1)[1].strip()
+            current.wps_locked = value.lower() not in ("0x00", "0", "no", "false")
+        elif stripped.startswith("WPS State:"):
+            current.wps_locked = "locked" in stripped.lower() and "unlocked" not in stripped.lower()
+        elif field.startswith("Model:"):
+            current.model = field.split(":", 1)[1].strip()
+        elif field.startswith("Device name:"):
+            current.device_name = field.split(":", 1)[1].strip()
+        elif field.startswith("Manufacturer:"):
+            current.manufacturer = field.split(":", 1)[1].strip()
+        elif stripped.startswith(("RSN:", "WPA:", "WEP:")):
+            current.security = _security_from_block([stripped])
+        elif field.startswith("Authentication suites:"):
+            if "SAE" in field:
+                current.security = "WPA3"
+    if current:
+        networks.append(current)
+    for net in networks:
+        if not net.security:
+            net.security = "Open"
+        if not net.band and net.freq:
+            net.band = freq_to_band(net.freq)
+    return networks
+
+
+def parse_iwlist_scan(text):
+    networks = []
+    current = None
+    for raw in (text or "").splitlines():
+        line = raw.rstrip()
+        cell = re.match(r"^\s*Cell\s+\d+\s+-\s+Address:\s*([0-9a-fA-F:]{17})", line)
+        if cell:
+            if current:
+                networks.append(current)
+            current = Network(bssid=cell.group(1).lower())
+            continue
+        if current is None:
+            continue
+        stripped = line.strip()
+        if stripped.startswith("Channel:"):
+            try:
+                current.channel = int(stripped.split(":", 1)[1].strip())
+            except ValueError:
+                current.channel = 0
+        elif stripped.startswith("Frequency:"):
+            match = re.search(r"([\d.]+)\s*GHz", stripped)
+            if match:
+                current.freq = int(float(match.group(1)) * 1000)
+                current.band = freq_to_band(current.freq)
+        elif stripped.startswith("Signal level="):
+            match = re.search(r"(-?\d+)", stripped)
+            if match:
+                current.signal = int(match.group(1))
+        elif stripped.startswith("ESSID:"):
+            current.ssid = stripped.split(":", 1)[1].strip().strip('"')
+        elif "WPS" in stripped:
+            current.wps = True
+            version = re.search(r"Version:\s*([0-9.]+)", stripped)
+            if version:
+                current.wps_version = version.group(1)
+        elif stripped.startswith("Encryption key:"):
+            current.security = "WEP/Other" if "on" in stripped.lower() else "Open"
+    if current:
+        networks.append(current)
+    return networks
+
+
+def scan_networks(iface, timeout=25):
+    """Run an ``iw`` scan (falling back to ``iwlist``) as root."""
+    if not iface:
+        return ScanResult(error="no-interface")
+    iw = which("iw")
+    iwlist = which("iwlist")
+    errors = []
+    if iw:
+        result = run_root([iw, "dev", iface, "scan"], timeout=timeout)
+        if result.ok and "BSS " in (result.stdout or ""):
+            return ScanResult(parse_iw_scan(result.stdout), source="iw")
+        errors.append(result.stderr.strip() or result.error or "iw failed")
+    if iwlist:
+        result = run_root([iwlist, iface, "scan"], timeout=timeout)
+        if result.ok and "Cell " in (result.stdout or ""):
+            return ScanResult(parse_iwlist_scan(result.stdout), source="iwlist")
+        errors.append(result.stderr.strip() or result.error or "iwlist failed")
+    if not iw and not iwlist:
+        errors.append("iw/iwlist not installed")
+    return ScanResult(error="; ".join(e for e in errors if e))
+
+
+def demo_networks():
+    raw = [
+        ("AA:BB:CC:11:22:01", "Koti_5G", 5180, -41, True, False, "WPA2", "FRITZ!Box 7590", "AVM"),
+        ("AA:BB:CC:11:22:02", "DNA-WiFi-2.4G", 2437, -57, True, True, "WPA2", "Inteno XG6846", "Inteno"),
+        ("AA:BB:CC:11:22:03", "Elisa-8F2A", 2462, -63, True, False, "WPA2", "Technicolor CGA4233", "Technicolor"),
+        ("AA:BB:CC:11:22:04", "Talo_2", 2412, -70, False, None, "WPA2", "", ""),
+        ("AA:BB:CC:11:22:05", "Guest", 2417, -78, False, None, "Open", "", ""),
+        ("AA:BB:CC:11:22:06", "Mokkula-4G", 2442, -84, True, False, "WPA2", "Huawei B715", "Huawei"),
+    ]
+    networks = []
+    for bssid, ssid, freq, signal, wps, locked, security, model, vendor in raw:
+        networks.append(
+            Network(
+                bssid=bssid,
+                ssid=ssid,
+                freq=freq,
+                channel=freq_to_channel(freq),
+                signal=signal,
+                wps=wps,
+                wps_locked=locked,
+                wps_version="1.0" if wps else "",
+                security=security,
+                model=model,
+                manufacturer=vendor,
+                band=freq_to_band(freq),
+            )
+        )
+    return networks
+
+
+def demo_scan():
+    return ScanResult(demo_networks(), source="demo", demo=True)
+
+
+def tail_text(path, lines=80):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            content = handle.readlines()
+        return "".join(content[-lines:])
+    except OSError:
+        return ""
+
+
+def human_size(size):
+    try:
+        size = float(size)
+    except (TypeError, ValueError):
+        return "?"
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return "{:.0f} {}".format(size, unit) if unit == "B" else "{:.1f} {}".format(size, unit)
+        size /= 1024
+    return "?"
+
+
+def human_time(timestamp):
+    try:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(timestamp)))
+    except (TypeError, ValueError, OSError):
+        return "?"

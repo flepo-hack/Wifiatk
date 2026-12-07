@@ -1,0 +1,101 @@
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from wifiatk.cli import main
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(
+            os.environ,
+            {
+                "WIFIATK_HOME": self.tmp.name,
+                "WIFIATK_NONINTERACTIVE": "1",
+                "NO_COLOR": "1",
+            },
+            clear=False,
+        )
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def run_cli(self, args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = main(args)
+        return code, out.getvalue()
+
+    def test_version(self):
+        code, out = self.run_cli(["version"])
+        self.assertEqual(code, 0)
+        self.assertIn("WifiATK", out)
+
+    def test_scan_demo_json(self):
+        code, out = self.run_cli(["scan", "--demo", "--json"])
+        self.assertEqual(code, 0)
+        payload = json.loads(out[out.index("{") :])
+        self.assertTrue(payload["demo"])
+        self.assertGreaterEqual(len(payload["networks"]), 4)
+
+    def test_attack_dry_run(self):
+        code, out = self.run_cli(
+            [
+                "attack",
+                "--demo",
+                "--bssid",
+                "AA:BB:CC:11:22:01",
+                "--mode",
+                "pixie",
+                "--dry-run",
+                "--yes",
+                "--authorized",
+            ]
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("Command", out)
+
+    def test_attack_requires_terms_non_interactive(self):
+        code, out = self.run_cli(
+            ["attack", "--demo", "--bssid", "AA:BB:CC:11:22:01", "--mode", "pixie"]
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("Non-interactive", out)
+
+    def test_root_wraps_command_with_su(self):
+        with mock.patch("wifiatk.cli.is_root", return_value=False), mock.patch(
+            "wifiatk.cli.su_binary", return_value="/system/bin/su"
+        ), mock.patch("wifiatk.cli.subprocess.call", return_value=0) as call:
+            code, out = self.run_cli(["root", "version"])
+        self.assertEqual(code, 0)
+        argv = call.call_args[0][0]
+        self.assertEqual(argv[0], "/system/bin/su")
+        self.assertEqual(argv[1], "-c")
+        self.assertIn("-m wifiatk version", argv[2])
+
+    def test_config_show(self):
+        code, out = self.run_cli(["config", "--show"])
+        self.assertEqual(code, 0)
+        self.assertIn("Settings", out)
+
+    def test_help_list(self):
+        code, out = self.run_cli(["help", "--list"])
+        self.assertEqual(code, 0)
+        self.assertIn("intro", out)
+
+    def test_doctor_json(self):
+        code, out = self.run_cli(["doctor", "--demo", "--json"])
+        self.assertIn(code, (0, 1))
+        payload = json.loads(out[out.index("{") :])
+        self.assertIn("checks", payload)
+
+
+if __name__ == "__main__":
+    unittest.main()

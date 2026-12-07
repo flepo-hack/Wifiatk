@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+node_modules/
+tools/node_modules/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.log
+.DS_Store
+.env
+Wifiatk-*.bin
+WiFuX-main.zip
+.openhands/

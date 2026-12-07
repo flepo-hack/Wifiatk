@@ -1,0 +1,102 @@
+import unittest
+
+from wifiatk.system import (
+    Network,
+    demo_networks,
+    freq_to_band,
+    freq_to_channel,
+    is_valid_bssid,
+    normalize_bssid,
+    parse_iw_scan,
+    parse_iwlist_scan,
+)
+
+IW_SCAN = """
+BSS 00:11:22:33:44:55(on wlan0)
+        freq: 2412
+        signal: -42.00 dBm
+        SSID: TestNet
+        RSN:     * Version: 1
+                 * Group cipher: CCMP
+        WPS:     * Version: 1.0
+                 * AP setup locked: 0x00
+                 * Model: Test Router
+                 * Device name: test-ap
+                 * Manufacturer: TestCo
+
+BSS aa:bb:cc:dd:ee:ff(on wlan0)
+        freq: 5180
+        signal: -71.50 dBm
+        SSID: LockedNet
+        RSN:     * Version: 1
+                 * Authentication suites: SAE
+        WPS:     * Version: 2.0
+                 * AP setup locked: 0x01
+"""
+
+IWLIST_SCAN = """
+wlan0     Scan completed :
+          Cell 01 - Address: 00:11:22:33:44:55
+                    Channel:6
+                    Frequency:2.437 GHz (Channel 6)
+                    Signal level=-55 dBm
+                    Encryption key:on
+                    ESSID:"OldNet"
+                    WPS: Version: 1.0
+"""
+
+
+class ScanParserTests(unittest.TestCase):
+    def test_parse_iw_scan(self):
+        networks = parse_iw_scan(IW_SCAN)
+        self.assertEqual(len(networks), 2)
+        first = networks[0]
+        self.assertEqual(first.bssid, "00:11:22:33:44:55")
+        self.assertEqual(first.ssid, "TestNet")
+        self.assertEqual(first.channel, 1)
+        self.assertEqual(first.signal, -42)
+        self.assertTrue(first.wps)
+        self.assertFalse(first.wps_locked)
+        self.assertEqual(first.model, "Test Router")
+        self.assertEqual(first.device_name, "test-ap")
+        self.assertEqual(first.manufacturer, "TestCo")
+        self.assertEqual(first.security, "WPA2")
+        second = networks[1]
+        self.assertEqual(second.channel, 36)
+        self.assertEqual(second.signal, -71)
+        self.assertTrue(second.wps_locked)
+        self.assertEqual(second.security, "WPA3")
+
+    def test_parse_iwlist_scan(self):
+        networks = parse_iwlist_scan(IWLIST_SCAN)
+        self.assertEqual(len(networks), 1)
+        net = networks[0]
+        self.assertEqual(net.bssid, "00:11:22:33:44:55")
+        self.assertEqual(net.ssid, "OldNet")
+        self.assertEqual(net.channel, 6)
+        self.assertEqual(net.signal, -55)
+        self.assertTrue(net.wps)
+
+    def test_frequency_helpers(self):
+        self.assertEqual(freq_to_channel(2412), 1)
+        self.assertEqual(freq_to_channel(2437), 6)
+        self.assertEqual(freq_to_channel(5180), 36)
+        self.assertEqual(freq_to_band(2437), "2.4 GHz")
+        self.assertEqual(freq_to_band(5180), "5 GHz")
+
+    def test_bssid_validation(self):
+        self.assertTrue(is_valid_bssid("AA:BB:CC:DD:EE:FF"))
+        self.assertFalse(is_valid_bssid("AA:BB:CC:DD:EE"))
+        self.assertEqual(normalize_bssid("AA:BB:CC:DD:EE:FF"), "aa:bb:cc:dd:ee:ff")
+        self.assertEqual(normalize_bssid("nope"), "")
+
+    def test_demo_networks(self):
+        networks = demo_networks()
+        self.assertGreaterEqual(len(networks), 4)
+        self.assertTrue(any(net.wps for net in networks))
+        self.assertTrue(any(net.wps_locked for net in networks))
+        self.assertTrue(all(isinstance(net, Network) for net in networks))
+
+
+if __name__ == "__main__":
+    unittest.main()

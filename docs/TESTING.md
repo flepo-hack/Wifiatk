@@ -11,7 +11,7 @@ cd /workspace/project/Wifiatk
 python3 -m unittest discover -s tests -v
 ```
 
-Expected: `Ran 44 tests ... OK`.
+Expected: `Ran 45 tests ... OK`.
 
 Coverage:
 

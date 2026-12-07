@@ -2,6 +2,20 @@
 
 All notable changes to WifiATK are documented here.
 
+## v1.0.3 - 2026-12-07
+
+### Fixed
+
+- `doctor --fix` runs a full `pkg upgrade -y` when `pkg install python` still
+  leaves Python older than 3.14. This handles stale Termux dependency sets.
+- The fix logs the repo's `pkg show python` version, so a stale mirror is
+  visible instead of silent.
+- `installer.sh` uses the same full-upgrade fallback.
+
+### Tests
+
+- 45 unit tests.
+
 ## v1.0.2 - 2026-12-07
 
 ### Fixed

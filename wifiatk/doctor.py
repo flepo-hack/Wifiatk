@@ -294,8 +294,14 @@ def apply_fixes(config=None, ui=None, assume_yes=False, demo=False):
             messages.append(result.stderr.strip().splitlines()[-1])
         installed = try_pythons()
     if not installed:
-        result = run(["pkg", "upgrade", "-y", "python"], timeout=900)
-        messages.append("pkg upgrade python exit code {}".format(result.code))
+        show = run(["pkg", "show", "python"], timeout=30)
+        for line in show.stdout.splitlines():
+            if line.startswith("Version:"):
+                messages.append("pkg python {}".format(line))
+                break
+        messages.append("running full pkg upgrade to pull Python 3.14")
+        result = run(["pkg", "upgrade", "-y"], timeout=1800)
+        messages.append("pkg upgrade exit code {}".format(result.code))
         if result.code != 0 and result.stderr:
             messages.append(result.stderr.strip().splitlines()[-1])
         installed = try_pythons()

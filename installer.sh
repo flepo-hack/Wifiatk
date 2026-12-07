@@ -45,7 +45,7 @@ if [ "$TERMUX" -eq 1 ]; then
       info "Upgrading Termux Python to 3.14..."
       pkg update -y >/dev/null 2>&1 || true
       pkg install -y python >/dev/null 2>&1 || true
-      pkg upgrade -y python >/dev/null 2>&1 || true
+      pkg upgrade -y >/dev/null 2>&1 || true
       if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info[:2] >= (3, 14) else 1)' >/dev/null 2>&1; then
         warn "Termux Python is still older than 3.14. Run: pkg upgrade -y"
       fi

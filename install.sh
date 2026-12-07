@@ -13,6 +13,10 @@ warn() { printf "${YELLOW}[!]${RESET} %s\n" "$1"; }
 fail() { printf "${RED}[X]${RESET} %s\n" "$1"; }
 info() { printf "${CYAN}[i]${RESET} %s\n" "$1"; }
 
+if [ "$(id -u)" -eq 0 ]; then
+  warn "Run install.sh as the normal Termux user, not root. Use 'wifiatk root' later."
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ ! -f "$SCRIPT_DIR/wifiatk/__main__.py" ]; then
   fail "Run this script from the WifiATK repository."

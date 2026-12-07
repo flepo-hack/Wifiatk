@@ -14,6 +14,10 @@ warn() { printf "${YELLOW}[!]${RESET} %s\n" "$1"; }
 fail() { printf "${RED}[X]${RESET} %s\n" "$1"; }
 info() { printf "${CYAN}[i]${RESET} %s\n" "$1"; }
 
+if [ "$(id -u)" -eq 0 ]; then
+  warn "Run this installer as the normal Termux user, not root. Use 'wifiatk root' later."
+fi
+
 REPO_URL="${WIFIATK_REPO_URL:-https://github.com/flepo-hack/Wifiatk.git}"
 INSTALL_DIR="${WIFIATK_DIR:-$HOME/.local/share/wifiatk-src}"
 TERMUX=0

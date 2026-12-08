@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wifiatk"
-version = "2.0.1"
+version = "2.0.2"
 description = "A friendly Termux WPS audit console with a native wpa_supplicant backend"
 readme = "README.md"
 requires-python = ">=3.8"

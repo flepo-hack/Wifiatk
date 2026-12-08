@@ -24,7 +24,6 @@ TOOLS = (
     ("iwlist", "iwlist"),
     ("wpa_supplicant", "wpa_supplicant"),
     ("wpa_cli", "wpa_cli"),
-    ("rfkill", "rfkill"),
     ("ip", "ip"),
 )
 
@@ -35,7 +34,6 @@ TERMUX_PACKAGES = {
     "iwlist": "wireless-tools",
     "wpa_supplicant": "wpa-supplicant",
     "wpa_cli": "wpa-supplicant",
-    "rfkill": "util-linux",
     "ip": "iproute2",
 }
 

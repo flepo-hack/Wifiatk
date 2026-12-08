@@ -2,6 +2,16 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.0.2 - 2026-12-07
+
+### Fixed
+
+- `rfkill` is no longer a required tool. Termux does not ship an `rfkill`
+  package, so `doctor --fix` no longer loops on `util-linux`.
+- `wlan0` is detected through `/sys/class/net/wlan0` even when the directory
+  listing is restricted.
+- `doctor --fix` reports that root cannot be installed automatically.
+
 ## v2.0.1 - 2026-12-07
 
 ### Fixed

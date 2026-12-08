@@ -217,7 +217,13 @@ def list_wireless_interfaces():
         result = run([iw, "dev"], timeout=5)
         for match in re.finditer(r"Interface\s+(\S+)", result.stdout or ""):
             names.add(match.group(1))
-    # Termux exposes wlan0 even when sysfs is restricted.
+    # Termux exposes wlan0 even when directory listing is restricted.
+    for candidate in ("wlan0",):
+        try:
+            if (net_dir / candidate).exists():
+                names.add(candidate)
+        except OSError:
+            pass
     if not names:
         names.update(_proc_net_dev_interfaces())
     return sorted(names)

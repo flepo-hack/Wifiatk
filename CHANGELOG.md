@@ -2,6 +2,28 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.0.1 - 2026-12-07
+
+### Fixed
+
+- `doctor --fix` now installs `root-repo` before `wpa-supplicant`, `iw` and
+  `wireless-tools`, which live in Termux's root repository.
+- `doctor --fix` uses the absolute `$PREFIX/bin/pkg` path, so it also works
+  from `wifiatk root` where root's PATH lacks Termux binaries.
+- Missing tools are installed in one `pkg install` command, with a
+  one-by-one fallback and a final re-check.
+- The doctor menu applies fixes by default and shows the result immediately.
+
+### Changed
+
+- The main menu is shorter: 9 items instead of 12.
+- Interactive attack modes are PIN, PBC and Auto. Pixie Dust is no longer
+  offered in the menu or web UI because the native backend cannot run it.
+- Auto mode now scans WPS networks and tries them from the native backend.
+- The attack options prompt only asks for the HTML report.
+- Settings includes the WPA control-socket path.
+- 58 unit tests.
+
 ## v2.0.0 - 2026-12-07
 
 ### Changed

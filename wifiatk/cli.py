@@ -276,11 +276,10 @@ def choose_mode(ui):
     options = [
         ("1", ui.t("attack.mode_brute")),
         ("2", ui.t("attack.mode_pbc")),
-        ("3", ui.t("attack.mode_pixie")),
-        ("4", ui.t("attack.mode_auto")),
+        ("3", ui.t("attack.mode_auto")),
     ]
     key = ui.choose(ui.t("attack.choose_mode"), options, default="1")
-    return {"1": "brute", "2": "pbc", "3": "pixie", "4": "auto"}.get(key or "1", "brute")
+    return {"1": "brute", "2": "pbc", "3": "auto"}.get(key or "1", "brute")
 
 
 def _options_from_args(args):
@@ -554,7 +553,7 @@ def cmd_doctor(ctx, args):
     else:
         doctormod.print_report(ctx.ui, checks, lang=ctx.lang)
     if args.fix:
-        messages = doctormod.apply_fixes(ctx.cfg, ctx.ui, assume_yes=ctx.assume_yes, demo=ctx.demo)
+        messages = doctormod.apply_fixes(ctx.cfg, ctx.ui, assume_yes=True, demo=ctx.demo)
         for message in messages:
             ctx.ui.info(message)
         ctx.ui.ok(ctx.ui.t("doctor.fix_done"))
@@ -801,11 +800,7 @@ def _scan_and_pick(ctx, iface):
 def _ask_options(ctx):
     ui = ctx.ui
     ui.title(ui.t("attack.options"))
-    options = {}
-    options["html_report"] = ui.confirm(ui.t("attack.opt_report"), default=True)
-    options["check_vuln"] = ui.confirm(ui.t("attack.opt_check"), default=False)
-    options["signal_analysis"] = ui.confirm(ui.t("attack.opt_signal"), default=False)
-    return options
+    return {"html_report": ui.confirm(ui.t("attack.opt_report"), default=True)}
 
 
 def guided_flow(ctx):
@@ -929,10 +924,12 @@ def doctor_flow(ctx):
     result = doctormod.run_checks(ctx.cfg, demo=ctx.demo)
     doctormod.print_report(ctx.ui, result["checks"], lang=ctx.lang)
     if any(c.status in ("fail", "warn") for c in result["checks"]):
-        if ctx.ui.confirm("Apply safe fixes?", default=False):
-            for message in doctormod.apply_fixes(ctx.cfg, ctx.ui, assume_yes=False, demo=ctx.demo):
+        if ctx.ui.confirm(ctx.ui.t("doctor.fix_prompt"), default=True):
+            for message in doctormod.apply_fixes(ctx.cfg, ctx.ui, assume_yes=True, demo=ctx.demo):
                 ctx.ui.info(message)
             ctx.ui.ok(ctx.ui.t("doctor.fix_done"))
+            result = doctormod.run_checks(ctx.cfg, demo=ctx.demo)
+            doctormod.print_report(ctx.ui, result["checks"], lang=ctx.lang)
     ctx.ui.pause()
     return 0
 
@@ -972,7 +969,7 @@ def settings_flow(ctx):
     options = [
         ("1", ctx.ui.t("settings.lang")),
         ("2", ctx.ui.t("settings.iface")),
-        ("3", ctx.ui.t("settings.engine")),
+        ("3", "WPA control socket"),
         ("4", ctx.ui.t("settings.show")),
         ("0", ctx.ui.t("app.back")),
     ]
@@ -991,7 +988,11 @@ def settings_flow(ctx):
             cfgmod.save_config(ctx.cfg)
             ctx.ui.ok(ctx.ui.t("settings.saved"))
     elif key == "3":
-        cmd_engine(ctx, argparse.Namespace())
+        wpa_ctrl = ctx.ui.ask("wpa_ctrl", default=ctx.cfg.get("wpa_ctrl") or "")
+        if wpa_ctrl:
+            ctx.cfg["wpa_ctrl"] = wpa_ctrl
+            cfgmod.save_config(ctx.cfg)
+            ctx.ui.ok(ctx.ui.t("settings.saved"))
     elif key == "4":
         cmd_config(ctx, argparse.Namespace(show=True))
     ctx.ui.pause()
@@ -1028,14 +1029,11 @@ def interactive(ctx):
             ("2", ui.t("menu.scan")),
             ("3", ui.t("menu.attack")),
             ("4", ui.t("menu.auto")),
-            ("5", ui.t("menu.sessions")),
-            ("6", ui.t("menu.reports")),
-            ("7", ui.t("menu.doctor")),
+            ("5", ui.t("menu.reports")),
+            ("6", ui.t("menu.doctor")),
+            ("7", ui.t("menu.web")),
             ("8", ui.t("menu.help")),
-            ("9", ui.t("menu.web")),
-            ("10", ui.t("menu.settings")),
-            ("11", ui.t("menu.engine")),
-            ("12", ui.t("menu.about")),
+            ("9", ui.t("menu.settings")),
             ("0", ui.t("app.exit")),
         ]
         for key, label in options:
@@ -1047,14 +1045,11 @@ def interactive(ctx):
             "2": scan_flow,
             "3": attack_flow,
             "4": auto_flow,
-            "5": sessions_flow,
-            "6": reports_flow,
-            "7": doctor_flow,
+            "5": reports_flow,
+            "6": doctor_flow,
+            "7": web_flow,
             "8": help_flow,
-            "9": web_flow,
-            "10": settings_flow,
-            "11": engine_flow,
-            "12": about_flow,
+            "9": settings_flow,
         }
         if choice in ("0", "q", "exit", ""):
             ui.write("")

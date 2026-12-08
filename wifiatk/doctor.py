@@ -1,6 +1,8 @@
 """Environment checks and safe, non-destructive fixes."""
 
+import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from . import config as cfgmod
 from . import wps as wpsmod
@@ -25,6 +27,8 @@ TOOLS = (
     ("rfkill", "rfkill"),
     ("ip", "ip"),
 )
+
+ROOT_REPO_PACKAGES = {"wpa-supplicant", "iw", "wireless-tools"}
 
 TERMUX_PACKAGES = {
     "iw": "iw",
@@ -52,6 +56,35 @@ class Check:
             "detail": self.detail,
             "suggestion": self.suggestion,
         }
+
+
+def pkg_path():
+    """Return the absolute pkg path, even when root's PATH lacks Termux bin."""
+    found = which("pkg")
+    if found:
+        return found
+    candidates = []
+    prefix = os.environ.get("PREFIX")
+    if prefix:
+        candidates.append(Path(prefix) / "bin" / "pkg")
+    candidates.append(Path("/data/data/com.termux/files/usr/bin/pkg"))
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return ""
+
+
+def _pkg_run(pkg, args, messages, timeout=900, ui=None):
+    command = [pkg] + list(args)
+    if ui is not None:
+        ui.info("Running: " + " ".join(command))
+    result = run(command, timeout=timeout)
+    messages.append("{} {} exit code {}".format(Path(pkg).name, " ".join(args), result.code))
+    if result.code != 0:
+        detail = (result.stderr or result.stdout or result.error or "").strip().splitlines()
+        if detail:
+            messages.append(detail[-1])
+    return result
 
 
 def _status(ok, warn=False):
@@ -96,6 +129,17 @@ def run_checks(config=None, demo=False):
             "ok" if (su or sudo_available()) else "fail",
             su or ("sudo available" if sudo_available() else "No su or sudo binary found"),
             "" if (su or sudo_available()) else "Try: wifiatk doctor --fix",
+        )
+    )
+
+    pkg = pkg_path()
+    checks.append(
+        Check(
+            "pkg",
+            "Termux pkg",
+            "ok" if pkg else "fail",
+            pkg or "pkg not found",
+            "" if pkg else "Install Termux from F-Droid; pkg is required for doctor --fix",
         )
     )
 
@@ -231,19 +275,39 @@ def apply_fixes(config=None, ui=None, assume_yes=False, demo=False):
 
     missing = [name for name, binary in TOOLS if not which(binary)]
     packages = sorted({TERMUX_PACKAGES.get(name, name) for name in missing})
-    if packages:
-        if not assume_yes:
-            if ui is None:
-                messages.append("missing packages: " + " ".join(packages))
-            elif not ui.confirm(
-                "Install missing packages now? ({})".format(" ".join(packages)), default=False
-            ):
-                messages.append("skipped package install: " + " ".join(packages))
-                packages = []
-        for package in packages:
-            result = run(["pkg", "install", "-y", package], timeout=600)
-            messages.append("pkg install {} exit code {}".format(package, result.code))
-            if result.code != 0 and result.stderr:
-                messages.append(result.stderr.strip().splitlines()[-1])
+    if not packages:
+        messages.append("All required tools are installed.")
+        return messages
+    pkg = pkg_path()
+    if not pkg:
+        messages.append("pkg not found. Install Termux from F-Droid, then run:")
+        messages.append("  pkg install -y " + " ".join(packages))
+        return messages
+    if not assume_yes:
+        if ui is None:
+            messages.append("missing packages: " + " ".join(packages))
+        elif not ui.confirm(ui.t("doctor.install_prompt", packages=" ".join(packages)), default=True):
+            messages.append("skipped package install: " + " ".join(packages))
+            return messages
 
+    # wpa-supplicant, iw and wireless-tools live in Termux's root repository.
+    if ROOT_REPO_PACKAGES.intersection(packages):
+        _pkg_run(pkg, ["update", "-y"], messages, ui=ui)
+        _pkg_run(pkg, ["install", "-y", "root-repo"], messages, ui=ui)
+        _pkg_run(pkg, ["update", "-y"], messages, ui=ui)
+
+    result = _pkg_run(pkg, ["install", "-y"] + packages, messages, ui=ui)
+    if result.code != 0:
+        messages.append("combined install failed; retrying one package at a time")
+        for package in packages:
+            _pkg_run(pkg, ["install", "-y", package], messages, ui=ui)
+
+    still = [name for name, binary in TOOLS if not which(binary)]
+    if still:
+        messages.append("Still missing: " + ", ".join(still))
+        messages.append("Try: pkg update -y && pkg install -y " + " ".join(packages))
+    else:
+        messages.append("All required tools are installed.")
+    if not is_root():
+        messages.append("Root is required for scans and attacks. Grant it in Magisk/KernelSU, then run: wifiatk root")
     return messages

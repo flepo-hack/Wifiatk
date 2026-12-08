@@ -127,6 +127,20 @@ class WpsBackendTests(unittest.TestCase):
         self.assertEqual(state, "warn")
         self.assertIn("no control socket", detail)
 
+    def test_auto_scans_and_attacks_wps_networks(self):
+        target = Network(ssid="Target", bssid="aa:bb:cc:dd:ee:01", wps=True)
+        scanned = mock.Mock(networks=[target])
+        backend = mock.Mock(ok=True, ctrl_dir="/tmp")
+        lines = []
+        with mock.patch("wifiatk.system.scan_networks", return_value=scanned), \
+             mock.patch.object(wps, "ensure_backend", return_value=backend), \
+             mock.patch.object(wps, "try_pin", return_value=wps.WpsResult(ok=True, pin="12345670", psk="secret")), \
+             mock.patch.object(wps, "save_result", return_value="/tmp/report"):
+            result = wps.run_attack("wlan0", Network(bssid="", ssid="all"), "auto", {}, on_line=lines.append)
+        self.assertTrue(result.ok)
+        self.assertEqual(result.pin, "12345670")
+        self.assertTrue(any("target: Target" in line for line in lines))
+
     def test_save_result_writes_report_and_cracked_entry(self):
         network = Network(bssid="aa:bb:cc:dd:ee:ff", ssid="Test")
         result = wps.WpsResult(ok=True, pin="12345670", psk="secret-pass")

@@ -38,7 +38,9 @@ Unauthorized use is a crime.""",
 Manuaalinen asennus:
 
   pkg update && pkg upgrade -y
-  pkg install root-repo git python iw wpa-supplicant pixiewps -y
+  pkg install -y root-repo
+  pkg update -y
+  pkg install -y git python iw wpa-supplicant
   git clone https://github.com/flepo-hack/Wifiatk
   cd Wifiatk
   bash install.sh
@@ -58,7 +60,9 @@ Poisto:
 Manual install:
 
   pkg update && pkg upgrade -y
-  pkg install root-repo git python iw wpa-supplicant pixiewps -y
+  pkg install -y root-repo
+  pkg update -y
+  pkg install -y git python iw wpa-supplicant
   git clone https://github.com/flepo-hack/Wifiatk
   cd Wifiatk
   bash install.sh
@@ -205,12 +209,7 @@ WPS is missing, the router has WPS off or does not advertise it.""",
    Lähettää wps_pbc-komennon. Paina reitittimen WPS-painiketta, kun
    WifiATK pyytää. Tämä on nopein tapa, jos reitittimessä on painike.
 
-3. Pixie Dust
-
-   Vaatii monitor-tilan ja reaverin. Natiivi wpa_supplicant-tausta ei
-   tue tätä eikä teeskentele sitä. WifiATK kertoo sen suoraan.
-
-4. Auto
+3. Auto
 
    Kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
 
@@ -227,12 +226,7 @@ WPS-lukitus: jos reititin lukittuu, odota tai käynnistä se uudelleen.
    Sends wps_pbc. Press the router's WPS button when WifiATK asks. This
    is the fastest path when the router has a button.
 
-3. Pixie Dust
-
-   Needs monitor mode and reaver. The native wpa_supplicant backend does
-   not support it and does not fake it. WifiATK says so directly.
-
-4. Auto
+3. Auto
 
    Tries default PINs on every WPS network found.
 

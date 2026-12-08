@@ -31,7 +31,6 @@ It does **not** use the WiFuX engine and does not ship a vendored engine.
 - `wlan0` exposed by the Wi-Fi adapter
 - `wpa_supplicant` and `wpa_cli`
 - `iw` or `iwlist` for scanning
-- Optional: `pixiewps` (not used by the native backend)
 
 Check:
 
@@ -45,7 +44,9 @@ wifiatk doctor --fix
 
 ```bash
 pkg update && pkg upgrade -y
-pkg install root-repo git python iw wireless-tools wpa-supplicant pixiewps -y
+pkg install -y root-repo
+pkg update -y
+pkg install -y git python iw wireless-tools wpa-supplicant
 git clone https://github.com/flepo-hack/Wifiatk
 cd Wifiatk
 bash install.sh
@@ -97,15 +98,12 @@ wpa_cli -i wlan0 wps_pbc <BSSID>
 Press the router's WPS button when prompted. This is the fastest path when
 the router has a physical WPS button.
 
-### Pixie Dust
-
-Pixie Dust needs a monitor-mode capture and a tool such as `reaver`. The
-native `wpa_supplicant` backend does not support it and does not fake it.
-WifiATK returns a clear error instead of running an endless loop.
-
 ### Auto
 
 Tries default PINs on every WPS network found.
+
+Pixie Dust is not in the menu. It needs monitor mode and `reaver`, which
+the native backend does not provide.
 
 ## 7. Reports
 

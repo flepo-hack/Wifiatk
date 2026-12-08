@@ -275,10 +275,15 @@ STRINGS = {
     },
     "doctor.fix_dirs": {"fi": "Luodaan tarvittavat hakemistot.", "en": "Creating required directories."},
     "doctor.fix_done": {"fi": "Korjaukset valmiit.", "en": "Fixes applied."},
+    "doctor.fix_prompt": {"fi": "Asennetaanko turvalliset korjaukset nyt?", "en": "Apply safe fixes now?"},
+    "doctor.install_prompt": {
+        "fi": "Asennetaanko puuttuvat paketit nyt? ({packages})",
+        "en": "Install missing packages now? ({packages})",
+    },
     "doctor.suggest": {"fi": "Ehdotus", "en": "Suggestion"},
     "doctor.install_hint": {
-        "fi": "Korjaa puuttuvat: wifiatk doctor --fix (asentaa työkalut ja päivittää Pythonin)",
-        "en": "Fix missing pieces: wifiatk doctor --fix (installs tools and upgrades Python)",
+        "fi": "Korjaa puuttuvat: wifiatk doctor --fix (asentaa työkalut)",
+        "en": "Fix missing pieces: wifiatk doctor --fix (installs tools)",
     },
 
     # Help

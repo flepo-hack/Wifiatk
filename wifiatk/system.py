@@ -111,7 +111,19 @@ def run(args, timeout=20, stdin_text=None, env=None):
 
 
 def which(name):
-    return shutil.which(name)
+    found = shutil.which(name)
+    if found:
+        return found
+    # su often resets PATH; keep Termux binaries visible to root.
+    prefix = os.environ.get("PREFIX")
+    candidates = []
+    if prefix:
+        candidates.append(Path(prefix) / "bin" / name)
+    candidates.append(Path("/data/data/com.termux/files/usr/bin") / name)
+    for candidate in candidates:
+        if candidate.is_file() and os.access(str(candidate), os.X_OK):
+            return str(candidate)
+    return None
 
 
 def is_termux():

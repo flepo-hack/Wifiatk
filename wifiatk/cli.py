@@ -126,6 +126,9 @@ def build_parser():
     resume.add_argument("--log")
     resume.add_argument("--authorized", action="store_true")
 
+    adapters = command("adapters", "List wireless interfaces and monitor-mode support.")
+    adapters.add_argument("--json", action="store_true")
+
     reports = command("reports", "List reports and cracked networks.")
     reports.add_argument("--json", action="store_true")
     reports.add_argument("--cracked", action="store_true")
@@ -276,10 +279,11 @@ def choose_mode(ui):
     options = [
         ("1", ui.t("attack.mode_brute")),
         ("2", ui.t("attack.mode_pbc")),
-        ("3", ui.t("attack.mode_auto")),
+        ("3", ui.t("attack.mode_pixie")),
+        ("4", ui.t("attack.mode_auto")),
     ]
     key = ui.choose(ui.t("attack.choose_mode"), options, default="1")
-    return {"1": "brute", "2": "pbc", "3": "auto"}.get(key or "1", "brute")
+    return {"1": "brute", "2": "pbc", "3": "pixie", "4": "auto"}.get(key or "1", "brute")
 
 
 def _options_from_args(args):
@@ -540,6 +544,31 @@ def cmd_reports(ctx, args):
             ctx.ui.ok(ctx.ui.t("reports.opened", path=latest["path"]))
         else:
             ctx.ui.info(latest["path"])
+    return 0
+
+
+def cmd_adapters(ctx, args):
+    from .system import interface_details
+
+    details = interface_details()
+    if getattr(args, "json", False):
+        print(json.dumps(details, indent=2, ensure_ascii=False))
+        return 0
+    if not details:
+        ctx.ui.warn("No wireless interfaces found. Turn WiFi on and run: wifiatk root doctor")
+        return 1
+    rows = []
+    for entry in details:
+        rows.append(
+            [
+                entry.get("name", "?"),
+                entry.get("type", "?"),
+                entry.get("phy", "?"),
+                "yes" if entry.get("monitor") else "no",
+            ]
+        )
+    ctx.ui.table(["Interface", "Type", "PHY", "Monitor"], rows)
+    ctx.ui.hint("Monitor mode is only needed for reaver/bully. Native Pixie uses wpa_supplicant and needs no monitor mode.")
     return 0
 
 
@@ -1099,6 +1128,8 @@ def main(argv=None):
         return cmd_resume(ctx, args)
     if args.command == "reports":
         return cmd_reports(ctx, args)
+    if args.command == "adapters":
+        return cmd_adapters(ctx, args)
     if args.command == "doctor":
         return cmd_doctor(ctx, args)
     if args.command == "help":

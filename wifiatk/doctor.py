@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import config as cfgmod
+from . import pixie as pixiemod
 from . import wps as wpsmod
 from .system import (
     choose_interface,
+    interface_details,
     is_root,
     is_termux,
     list_wireless_interfaces,
@@ -24,16 +26,18 @@ TOOLS = (
     ("iwlist", "iwlist"),
     ("wpa_supplicant", "wpa_supplicant"),
     ("wpa_cli", "wpa_cli"),
+    ("pixiewps", "pixiewps"),
     ("ip", "ip"),
 )
 
-ROOT_REPO_PACKAGES = {"wpa-supplicant", "iw", "wireless-tools"}
+ROOT_REPO_PACKAGES = {"wpa-supplicant", "iw", "wireless-tools", "pixiewps"}
 
 TERMUX_PACKAGES = {
     "iw": "iw",
     "iwlist": "wireless-tools",
     "wpa_supplicant": "wpa-supplicant",
     "wpa_cli": "wpa-supplicant",
+    "pixiewps": "pixiewps",
     "ip": "iproute2",
 }
 
@@ -177,6 +181,35 @@ def run_checks(config=None, demo=False):
             "ok" if not missing else "warn",
             "All required tools found" if not missing else "Missing: " + ", ".join(missing),
             "" if not missing else "pkg install " + " ".join(sorted({TERMUX_PACKAGES.get(m, m) for m in missing})),
+        )
+    )
+
+    pixie_state = pixiemod.pixie_state()
+    checks.append(
+        Check(
+            "pixie",
+            "Pixie Dust",
+            "ok" if all(pixie_state.values()) else "warn",
+            "pixiewps + wpa_supplicant (no monitor mode)"
+            if all(pixie_state.values())
+            else "Missing: " + ", ".join(k for k, v in pixie_state.items() if not v),
+            ""
+            if all(pixie_state.values())
+            else "pkg install root-repo && pkg update -y && pkg install -y pixiewps wpa-supplicant",
+        )
+    )
+    try:
+        details = interface_details()
+    except OSError:
+        details = []
+    monitor = [entry["name"] for entry in details if entry.get("monitor")]
+    checks.append(
+        Check(
+            "monitor",
+            "Monitor mode (reaver)",
+            "ok" if monitor else "warn",
+            ", ".join(monitor) if monitor else "No monitor-mode interface; reaver/bully cannot work",
+            "" if monitor else "Use native Pixie Dust (no monitor mode) or a USB adapter with monitor mode",
         )
     )
 

@@ -39,7 +39,7 @@ if [ "$TERMUX" -eq 1 ]; then
     pkg install -y root-repo >/dev/null 2>&1 || warn "Could not install root-repo"
     pkg update -y >/dev/null 2>&1 || warn "pkg update after root-repo reported an issue."
     info "Installing dependencies..."
-    for package in git python iw wireless-tools wpa-supplicant sudo; do
+    for package in git python iw wireless-tools wpa-supplicant pixiewps sudo; do
       pkg install -y "$package" >/dev/null 2>&1 || warn "Could not install $package"
     done
     ok "Termux dependencies checked."

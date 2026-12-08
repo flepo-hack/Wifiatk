@@ -360,7 +360,7 @@ def dry_run_command(iface, bssid, mode, options):
         count = len(pin_candidates(bssid, "", None, options.get("max_attempts") or 20))
         return "wpa_cli -i {} wps_pin {} <pin>  # {} candidates".format(iface, bssid, count)
     if mode == "pixie":
-        return "pixie dust needs a monitor-mode capture; native backend does not fake it"
+        return "wpa_supplicant -K -d ... + wpa_cli wps_reg {} <pin> + pixiewps".format(bssid)
     return "native WPS backend"
 
 
@@ -380,7 +380,13 @@ def demo_lines(network, mode):
             ]
         )
     elif mode == "pixie":
-        lines.extend(["[!] Pixie Dust needs monitor mode; not available in this backend"])
+        lines.extend(
+            [
+                "[i] wpa_supplicant WPS exchange + pixiewps",
+                "[+] CRACKED: Pixie Dust (demo)",
+                "[+] PSK: demo-passphrase",
+            ]
+        )
     else:
         lines.extend(
             [
@@ -468,12 +474,12 @@ def run_attack(iface, network, mode, options=None, on_line=None, dry_run=False, 
         return WpsResult(command=dry_run_command(iface, bssid, mode, options))
 
     if mode == "pixie":
-        return WpsResult(
-            error=(
-                "Pixie Dust needs a monitor-mode capture and a tool such as reaver. "
-                "The native backend does not fake it. Use PBC or PIN."
-            )
-        )
+        from . import pixie
+
+        result = pixie.run_pixie(iface, network, options, on_line=on_line)
+        if result.ok:
+            result.report = save_result(result, network, mode, options)
+        return result
 
     if mode == "auto":
         from .system import scan_networks

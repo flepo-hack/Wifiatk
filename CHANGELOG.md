@@ -2,6 +2,29 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.1.0 - 2026-12-08
+
+### Added
+
+- Native Pixie Dust: a private `wpa_supplicant` performs `wps_reg`, its
+  debug log supplies the M1/M3 values, and `pixiewps` recovers the PIN.
+  No monitor mode and no `reaver` required.
+- `wifiatk adapters` lists interface type, phy and monitor-mode support.
+- `doctor` reports Pixie Dust readiness and monitor-mode availability.
+- `pixiewps` is installed from Termux's root repository by `doctor --fix`
+  and the installer.
+- `docs/REAVER.md` explains why reaver/bully fail on Android internal Wi-Fi.
+
+### Changed
+
+- Attack mode 3 is Pixie Dust again, now backed by real
+  `wpa_supplicant + pixiewps` commands.
+- Web dashboard has a Pixie Dust mode card.
+
+### Tests
+
+- 67 unit tests.
+
 ## v2.0.4 - 2026-12-07
 
 ### Fixed

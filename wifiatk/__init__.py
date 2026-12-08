@@ -1,6 +1,6 @@
 """WifiATK - a friendly Termux WPS audit console."""
 
-__version__ = "2.0.4"
+__version__ = "2.1.0"
 __author__ = "WifiATK contributors"
 __license__ = "MIT"
 

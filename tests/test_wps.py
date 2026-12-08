@@ -107,7 +107,7 @@ class WpsBackendTests(unittest.TestCase):
         self.assertIn("wps_pin", dry.command)
         pixie = wps.run_attack("wlan0", network, "pixie")
         self.assertFalse(pixie.ok)
-        self.assertIn("monitor-mode", pixie.error)
+        self.assertIn("pixiewps", pixie.error)
 
     def test_wps_cli_support_lists_commands(self):
         with mock.patch.object(wps, "wpa_cli_path", return_value="/bin/wpa_cli"), \

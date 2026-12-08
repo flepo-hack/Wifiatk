@@ -173,12 +173,12 @@ STRINGS = {
     "attack.title": {"fi": "Hyökkäys", "en": "Attack"},
     "attack.mode_brute": {"fi": "PIN-yritys (oletus-PINit, natiivi)", "en": "PIN attempt (default PINs, native)"},
     "attack.mode_pbc": {"fi": "PBC / painonappi (natiivi)", "en": "PBC / push button (native)"},
-    "attack.mode_pixie": {"fi": "Pixie Dust (vaatii reaverin ja monitor-tilan)", "en": "Pixie Dust (needs reaver and monitor mode)"},
+    "attack.mode_pixie": {"fi": "Pixie Dust (wpa_supplicant + pixiewps, ei monitor-tilaa)", "en": "Pixie Dust (wpa_supplicant + pixiewps, no monitor mode)"},
     "attack.mode_auto": {"fi": "Auto: kokeile kaikki WPS-verkot", "en": "Auto: try all WPS networks"},
     "attack.choose_mode": {"fi": "Valitse hyökkäystapa", "en": "Choose attack mode"},
     "attack.describe_pixie": {
-        "fi": "Pixie Dust yrittää ratkaista WPS-PINin nopeasti. Aloita tästä.",
-        "en": "Pixie Dust tries to recover the WPS PIN quickly. Start here.",
+        "fi": "Pixie Dust lukee WPS-kättelyn wpa_supplicantista ja ratkaisee PINin pixiewpsillä. Ei vaadi monitor-tilaa.",
+        "en": "Pixie Dust reads the WPS exchange from wpa_supplicant and recovers the PIN with pixiewps. No monitor mode needed.",
     },
     "attack.describe_brute": {
         "fi": "Bruteforce kokeilee PIN-koodeja yksi kerrallaan. Voi kestää kauan ja lukita reitittimen.",
@@ -218,7 +218,7 @@ STRINGS = {
     "attack.report_saved": {"fi": "Raportti: {path}", "en": "Report: {path}"},
     "attack.failed": {"fi": "Ajo epäonnistui.", "en": "Run failed."},
     "attack.resume_unsupported": {"fi": "Natiivi tausta ei tue jatkamista. Käytä PIN- tai PBC-yritystä.", "en": "The native backend has no resumable sessions. Use a PIN or PBC attempt."},
-    "attack.pixie_hint": {"fi": "Pixie Dust vaatii monitor-tilan ja reaverin. Kokeile PBC:tä tai PINiä.", "en": "Pixie Dust needs monitor mode and reaver. Try PBC or PIN."},
+    "attack.pixie_hint": {"fi": "Pixie Dust tarvitsee pixiewpsin. Asenna: pkg install pixiewps. Jos se ei toimi, kokeile PINiä tai PBC:tä.", "en": "Pixie Dust needs pixiewps. Install: pkg install pixiewps. If it fails, try PIN or PBC."},
     "attack.interrupted": {"fi": "Keskeytetty.", "en": "Interrupted."},
     "attack.no_engine": {
         "fi": "WPS-tausta ei ole valmis. Aja: wifiatk doctor --fix",

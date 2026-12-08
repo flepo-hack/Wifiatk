@@ -96,7 +96,7 @@ class CliTests(unittest.TestCase):
             ["attack", "--bssid", "AA:BB:CC:11:22:01", "--mode", "pixie", "--dry-run", "--yes", "--authorized"]
         )
         self.assertEqual(code, 0)
-        self.assertIn("monitor-mode", out)
+        self.assertIn("pixiewps", out)
 
     def test_attack_requires_terms_non_interactive(self):
         code, out = self.run_cli(

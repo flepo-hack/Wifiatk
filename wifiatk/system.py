@@ -243,6 +243,69 @@ def list_wireless_interfaces():
     return sorted(names)
 
 
+def interface_details():
+    """Return ``[{name, phy, type, monitor}]`` from ``iw dev`` and ``iw phy``."""
+    iw = which("iw")
+    if not iw:
+        return []
+    entries = []
+    current = None
+    current_phy = ""
+    result = run([iw, "dev"], timeout=8)
+    for line in (result.stdout or "").splitlines():
+        phy_match = re.match(r"phy#(\d+)", line.strip())
+        if phy_match:
+            current_phy = "phy" + phy_match.group(1)
+            current = None
+            continue
+        iface_match = re.match(r"\s*Interface\s+(\S+)", line)
+        if iface_match:
+            current = {"name": iface_match.group(1), "phy": current_phy, "type": "", "monitor": False}
+            entries.append(current)
+            continue
+        if current is not None:
+            type_match = re.match(r"\s*type\s+(\S+)", line)
+            if type_match:
+                current["type"] = type_match.group(1)
+    phy_modes = {}
+    phy = ""
+    in_modes = False
+    phy_result = run([iw, "phy"], timeout=8)
+    for line in (phy_result.stdout or "").splitlines():
+        wiphy_match = re.match(r"Wiphy\s+(phy\d+)", line)
+        if wiphy_match:
+            phy = wiphy_match.group(1)
+            in_modes = False
+            continue
+        if "Supported interface modes" in line:
+            in_modes = True
+            continue
+        if in_modes:
+            stripped = line.strip()
+            if stripped.startswith("*"):
+                phy_modes.setdefault(phy, set()).add(stripped.lstrip("* ").strip().lower())
+            elif stripped:
+                in_modes = False
+    for entry in entries:
+        if not entry["phy"] and len(phy_modes) == 1:
+            entry["phy"] = next(iter(phy_modes))
+        entry["monitor"] = entry["type"] == "monitor" or "monitor" in phy_modes.get(entry["phy"], set())
+    if not entries:
+        entries = [
+            {"name": name, "phy": "", "type": "unknown", "monitor": False}
+            for name in list_wireless_interfaces()
+        ]
+    return entries
+
+
+def monitor_support(iface):
+    """Return True when *iface* is monitor mode or its phy supports monitor."""
+    for entry in interface_details():
+        if entry.get("name") == iface:
+            return bool(entry.get("monitor"))
+    return False
+
+
 def preferred_interface(interfaces):
     """Pick the main WiFi interface; p2p0 is not suitable for WPS scans."""
     names = [name for name in interfaces if name]

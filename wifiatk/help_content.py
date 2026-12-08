@@ -40,7 +40,7 @@ Manuaalinen asennus:
   pkg update && pkg upgrade -y
   pkg install -y root-repo
   pkg update -y
-  pkg install -y git python iw wpa-supplicant
+  pkg install -y git python iw wpa-supplicant pixiewps
   git clone https://github.com/flepo-hack/Wifiatk
   cd Wifiatk
   bash install.sh
@@ -62,7 +62,7 @@ Manual install:
   pkg update && pkg upgrade -y
   pkg install -y root-repo
   pkg update -y
-  pkg install -y git python iw wpa-supplicant
+  pkg install -y git python iw wpa-supplicant pixiewps
   git clone https://github.com/flepo-hack/Wifiatk
   cd Wifiatk
   bash install.sh
@@ -209,7 +209,12 @@ WPS is missing, the router has WPS off or does not advertise it.""",
    Lähettää wps_pbc-komennon. Paina reitittimen WPS-painiketta, kun
    WifiATK pyytää. Tämä on nopein tapa, jos reitittimessä on painike.
 
-3. Auto
+3. Pixie Dust (natiivi)
+
+   Lukee WPS-kättelyn wpa_supplicantin debug-lokista ja ratkaisee PINin
+   pixiewpsillä. Ei vaadi monitor-tilaa eikä reaveria.
+
+4. Auto
 
    Kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
 
@@ -226,7 +231,12 @@ WPS-lukitus: jos reititin lukittuu, odota tai käynnistä se uudelleen.
    Sends wps_pbc. Press the router's WPS button when WifiATK asks. This
    is the fastest path when the router has a button.
 
-3. Auto
+3. Pixie Dust (native)
+
+   Reads the WPS exchange from wpa_supplicant debug output and recovers the
+   PIN with pixiewps. No monitor mode and no reaver.
+
+4. Auto
 
    Tries default PINs on every WPS network found.
 
@@ -365,8 +375,11 @@ wpa_cli ei löydä control-socketia:
 
 Pixie Dust ei toimi:
 
-  - Se vaatii monitor-tilan ja reaverin.
-  - Natiivi tausta ei tue sitä. Käytä PBC:tä tai PINiä.""",
+  - Asenna pixiewps: pkg install pixiewps
+  - Tarkista adapteri: wifiatk adapters
+  - Natiivi Pixie ei vaadi monitor-tilaa.
+  - reaver/bully vaativat monitor-tilan; sisäinen wlan0 ei yleensä tue sitä.
+  - Jos pixiewps ei löydä PINiä, kohde ei ole Pixie-vulnerable.""",
             "en": """No WPS networks:
 
   - Check that WPS is enabled on the router.
@@ -386,8 +399,11 @@ wpa_cli cannot find a control socket:
 
 Pixie Dust does not work:
 
-  - It needs monitor mode and reaver.
-  - The native backend does not support it. Use PBC or PIN.""",
+  - Install pixiewps: pkg install pixiewps
+  - Check the adapter: wifiatk adapters
+  - Native Pixie needs no monitor mode.
+  - reaver/bully need monitor mode; internal wlan0 normally cannot do it.
+  - If pixiewps finds no PIN, the AP is not Pixie-vulnerable.""",
         },
     },
     {
@@ -427,6 +443,7 @@ Unauthorized access is a crime. You are responsible for your actions.""",
   wifiatk attack          hyökkää valittuun verkkoon
   wifiatk auto            kokeile kaikki WPS-verkot
   wifiatk reports         listaa raportit
+  wifiatk adapters        liittymät ja monitor-tuki
   wifiatk doctor          tarkista ympäristö
   wifiatk doctor --fix    asenna puuttuvat
   wifiatk web             web-käyttöliittymä
@@ -441,6 +458,7 @@ Unauthorized access is a crime. You are responsible for your actions.""",
   wifiatk attack          attack the selected network
   wifiatk auto            try every WPS network
   wifiatk reports         list reports
+  wifiatk adapters        interfaces and monitor support
   wifiatk doctor          check the environment
   wifiatk doctor --fix    install missing pieces
   wifiatk web             web dashboard

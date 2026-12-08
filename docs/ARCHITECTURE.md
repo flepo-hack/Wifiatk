@@ -8,7 +8,8 @@ attack engine.
 ```text
 wifiatk/cli.py        command line, menu, guided flow
 wifiatk/wps.py        native WPS backend (wpa_cli wps_pin / wps_pbc)
-wifiatk/system.py     iw/iwlist scan parsing, interface selection, root helpers
+wifiatk/pixie.py      native Pixie Dust (wpa_supplicant debug + pixiewps)
+wifiatk/system.py     iw/iwlist scan parsing, interface/monitor detection, root helpers
 wifiatk/doctor.py     environment checks and package installation
 wifiatk/web.py        localhost dashboard and JSON API
 wifiatk/web/          static dashboard assets
@@ -35,6 +36,8 @@ generated config under `~/.local/share/wifiatk/wpa/`.
 
 ## No WiFuX
 
-`vendor/wifux/` and `wifiatk/engine.py` were removed. Pixie Dust is not
-implemented because it needs a monitor-mode capture; the app reports that
-instead of faking progress.
+`vendor/wifux/` and `wifiatk/engine.py` were removed. Pixie Dust is
+implemented natively in `pixie.py`: a private `wpa_supplicant` performs the
+WPS exchange, its debug log supplies the M1/M3 values, and `pixiewps` runs
+offline. No monitor mode is needed. `reaver`/`bully` are only relevant for
+a USB adapter that supports monitor mode and injection.

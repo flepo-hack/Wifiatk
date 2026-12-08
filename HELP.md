@@ -46,7 +46,7 @@ wifiatk doctor --fix
 pkg update && pkg upgrade -y
 pkg install -y root-repo
 pkg update -y
-pkg install -y git python iw wireless-tools wpa-supplicant
+pkg install -y git python iw wireless-tools wpa-supplicant pixiewps
 git clone https://github.com/flepo-hack/Wifiatk
 cd Wifiatk
 bash install.sh
@@ -102,8 +102,18 @@ the router has a physical WPS button.
 
 Tries default PINs on every WPS network found.
 
-Pixie Dust is not in the menu. It needs monitor mode and `reaver`, which
-the native backend does not provide.
+### Pixie Dust (native)
+
+Reads the WPS M1/M3 exchange from `wpa_supplicant` debug output and runs
+`pixiewps` to recover the PIN. No monitor mode, no `reaver`.
+
+```bash
+pkg install pixiewps
+wifiatk adapters
+```
+
+`reaver` and `bully` still need monitor mode and packet injection. Android's
+internal Wi-Fi normally cannot do that.
 
 ## 7. Reports
 

@@ -6,7 +6,7 @@ A friendly Termux WPS audit console with a native `wpa_supplicant` backend.
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Termux%20%2F%20Android-green)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0.4-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-orange)](CHANGELOG.md)
 
 ![WifiATK dashboard](screenshots/wifiatk-dashboard.png)
 
@@ -48,7 +48,7 @@ Manuaalinen:
 pkg update && pkg upgrade -y
 pkg install -y root-repo
 pkg update -y
-pkg install -y git python iw wireless-tools wpa-supplicant
+pkg install -y git python iw wireless-tools wpa-supplicant pixiewps
 git clone https://github.com/flepo-hack/Wifiatk
 cd Wifiatk
 bash install.sh
@@ -70,10 +70,18 @@ wifiatk web --demo      # esikatsele dashboard ilman rootia
    PINejä `wps_pin`-komennolla. Tämä on oikea online-yritys.
 2. **PBC / painonappi** - lähettää `wps_pbc`-komennon. Paina reitittimen
    WPS-painiketta, kun WifiATK pyytää.
-3. **Auto** - kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
+3. **Pixie Dust (natiivi)** - lukee WPS-kättelyn `wpa_supplicant`in
+   debug-lokista ja ratkaisee PINin `pixiewps`illä. Ei vaadi monitor-tilaa
+   eikä `reaver`ia.
+4. **Auto** - kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
 
-Pixie Dust ei ole valikossa. Se vaatii monitor-tilan ja `reaver`in, jota
-natiivi `wpa_supplicant`-tausta ei tue. WifiATK ei teeskentele sitä.
+`reaver` ja `bully` vaativat monitor-tilan ja pakettien injektoinnin. Androidin
+sisäinen Wi-Fi ei yleensä tue sitä, joten ne eivät toimi `wlan0`:lla. Siksi
+WifiATK käyttää natiivia Pixie Dustia. Tarkista adapteri:
+
+```bash
+wifiatk adapters
+```
 
 WPS-lukitus: jos reititin lukittuu, odota tai käynnistä se uudelleen. Älä
 yritä ohittaa lukkoa.
@@ -106,8 +114,15 @@ Tulokset tallentuvat:
   `root-repo`n ja puuttuvat paketit. Voit myös ajaa
   `pkg install wpa-supplicant`.
 - **wpa_cli ei löydä socketia**: `wifiatk config --wpa-ctrl /polku/sockets`.
+- **reaver ei toimi**: sisäinen `wlan0` ei tue monitor-tilaa. Aja
+  `wifiatk adapters`. Jos Monitor = no, käytä natiivia Pixie Dustia tai
+  USB-adapteria, joka tukee monitor-tilaa ja injektiota.
+- **Pixie Dust ei löydä PINiä**: asenna `pixiewps` (`pkg install pixiewps`)
+  ja varmista, että kohde on WPS-verkko. Kaikki reitittimet eivät ole
+  Pixie-vulnerable.
 
 Täysi opas: [`HELP.md`](HELP.md) ja `wifiatk help`.
+Reaverin rajoitukset: [`docs/REAVER.md`](docs/REAVER.md).
 
 ---
 
@@ -125,6 +140,7 @@ WPS-enabled targets, and performs real WPS attempts through
 | Python 3.14 required | Python 3.8+ |
 | All networks selectable | Only WPS networks are selectable |
 | Fake/endless progress | Real `wps_pin` / `wps_pbc` commands |
+| No native Pixie Dust | Native Pixie Dust via `wpa_supplicant` + `pixiewps` |
 | English-only help | Finnish and English UI + built-in guide |
 | Manual setup | `wifiatk doctor` checks root, tools and backend |
 | Terminal only | Optional localhost web dashboard with live output |
@@ -139,6 +155,7 @@ WPS-enabled targets, and performs real WPS attempts through
 - A Wi-Fi adapter that exposes `wlan0`
 - `wpa_supplicant` and `wpa_cli`
 - `iw` or `iwlist` for scanning
+- `pixiewps` for native Pixie Dust (`pkg install pixiewps`)
 
 ### Install
 
@@ -154,7 +171,7 @@ curl -sLo installer.sh https://raw.githubusercontent.com/flepo-hack/Wifiatk/main
 pkg update && pkg upgrade -y
 pkg install -y root-repo
 pkg update -y
-pkg install -y git python iw wireless-tools wpa-supplicant
+pkg install -y git python iw wireless-tools wpa-supplicant pixiewps
 git clone https://github.com/flepo-hack/Wifiatk
 cd Wifiatk
 bash install.sh
@@ -176,11 +193,18 @@ wifiatk web --demo        # dashboard preview, no root
    `wps_pin`. This is a real online attempt.
 2. **PBC / push button** - sends `wps_pbc`. Press the router's WPS button
    when prompted.
-3. **Auto** - tries default PINs on every WPS network found.
+3. **Pixie Dust (native)** - reads the WPS exchange from `wpa_supplicant`
+   debug output and recovers the PIN with `pixiewps`. No monitor mode and no
+   `reaver`.
+4. **Auto** - tries default PINs on every WPS network found.
 
-Pixie Dust is not in the menu. It needs monitor mode and `reaver`, which
-the native `wpa_supplicant` backend does not provide. WifiATK does not fake
-it.
+`reaver` and `bully` need monitor mode and packet injection. Android's
+internal Wi-Fi normally cannot do that, so they do not work on `wlan0`.
+WifiATK uses native Pixie Dust instead. Check the adapter:
+
+```bash
+wifiatk adapters
+```
 
 WPS lockout: if the router locks, wait or power-cycle it. Do not bypass it.
 
@@ -194,6 +218,7 @@ wifiatk scan --debug    # save raw scan output
 wifiatk attack          # attack one network
 wifiatk auto            # try every WPS network
 wifiatk reports         # list reports
+wifiatk adapters        # interfaces + monitor-mode support
 wifiatk doctor          # environment check
 wifiatk doctor --fix    # install missing pieces
 wifiatk web             # web dashboard
@@ -205,8 +230,8 @@ wifiatk root            # run as root
 
 ### Limitations
 
-- The native backend uses `wpa_supplicant`, not monitor mode. Pixie Dust is
-  therefore not available here.
+- The native backend uses `wpa_supplicant`, not monitor mode. Native Pixie
+  Dust needs `pixiewps`; `reaver`/`bully` need a monitor-mode adapter.
 - PIN attempts can trigger WPS lockout. The app stops on obvious "not
   supported" errors, but it cannot defeat a lockout.
 - Real hardware testing is required for each device and router. The project

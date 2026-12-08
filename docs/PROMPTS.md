@@ -8,18 +8,17 @@ These prompts follow two rulesets:
   nouns, remove filler, no emoji, no "revolutionary" or "seamless", no bold
   for emphasis, short sentences.
 
-Use them as-is or trim them to the task.
-
 ---
 
 ## 1. Add a CLI subcommand
 
 ```
-Role: Python maintainer for a Termux CLI that wraps the WiFuX WPS engine.
+Role: Python maintainer for a Termux WPS audit CLI.
 
 Context:
 - Repo: WifiATK. Entry point: wifiatk/cli.py.
-- Engine is vendored unchanged in vendor/wifux/.
+- Native backend: wifiatk/wps.py uses wpa_cli wps_pin and wps_pbc.
+- No vendored engine.
 - Non-interactive runs require --authorized and --yes.
 - All user strings live in wifiatk/i18n.py and must exist in fi and en.
 
@@ -29,7 +28,7 @@ Add the subcommand `wifiatk <name>` that <one concrete behavior>.
 Constraints:
 - Standard library only.
 - Python 3.8+ syntax.
-- Do not change the engine.
+- Do not add a fake attack path.
 - Do not add a prompt in non-interactive mode.
 - Keep the diff minimal.
 - Add the command to bash completion and README if user-facing.
@@ -38,119 +37,63 @@ Acceptance criteria:
 - `wifiatk <name> --help` works.
 - The command returns 0 on success and a non-zero code on failure.
 - Output is readable without colour (NO_COLOR=1).
-- A unit test in tests/ covers the happy path and one failure path.
-
-Output:
-- Files changed.
-- Test command and result.
-- One-paragraph behavior summary.
+- Tests cover success and failure.
 ```
 
-## 2. Review UI copy (unslop pass)
+## 2. Add a WPS PIN generator
 
 ```
-Role: Finnish/English technical editor.
+Role: Python maintainer for WifiATK.
 
 Context:
-- WifiATK UI strings are in wifiatk/i18n.py and wifiatk/web/app.js.
-- Audience: Termux users on Android. Many read English as a second language.
-- Safety matters: the user must understand that only authorized networks may
-  be tested.
+- PIN checksum and candidates live in wifiatk/wps.py.
+- A WPS PIN is 8 digits; the last digit is a checksum.
+- The checksum weights odd digits by 3 and even digits by 1.
 
 Task:
-Review the strings for <screen or feature>. Rewrite what is vague.
-
-Rules:
-- Front-load the action or the fact.
-- One idea per sentence.
-- Active voice.
-- Prefer concrete words: "scan", "target", "root", "report".
-- Remove filler: "simply", "just", "easily", "powerful", "seamless".
-- No emoji in safety or error text.
-- Keep Finnish and English meaning-equivalent.
-- Do not change keys, only values.
-
-Output:
-- A table: key | old | new | reason.
-- A list of keys that should be deleted.
-```
-
-## 3. Add a web dashboard feature
-
-```
-Role: Full-stack maintainer for a localhost dashboard.
-
-Context:
-- Backend: wifiatk/web.py, http.server, token auth, SSE jobs.
-- Frontend: wifiatk/web/{index.html,style.css,app.js}, no frameworks.
-- The server is a control panel for a root-level engine.
-
-Task:
-Add <feature> to the dashboard.
+Add <algorithm> and return only checksum-valid PINs.
 
 Constraints:
-- Bind stays 127.0.0.1 by default.
-- Every API route requires X-WifiATK-Token or ?token= for SSE.
-- No external assets. CSP must keep working.
-- Render untrusted data with textContent, never innerHTML.
-- Attack actions require the ownership confirmation string.
-- Demo mode must work without root.
-- Keep the layout usable at 360 px width.
+- Keep pin_candidates() deterministic and bounded.
+- Deduplicate results.
+- Do not remove the default PINs.
+- Add unit tests for known PINs.
 
 Acceptance criteria:
-- A unit test covers the API route.
-- The Playwright E2E covers the visible flow.
-- `node --check wifiatk/web/app.js` passes.
-- Screenshots are regenerated.
-
-Output:
-- Files changed.
-- Test results.
-- Security notes for the new route.
+- `wifiatk.wps.wps_checksum("1234567") == 0`.
+- Every returned PIN passes the checksum.
+- Tests pass with `python3 -m unittest discover -s tests`.
 ```
 
-## 4. Debug engine compatibility
+## 3. Debug the native backend
 
 ```
-Role: Python runtime debugger.
+Role: Python and Termux debugger.
 
 Context:
-- The WiFuX engine ships as a marshalled code object in vendor/wifux/main.py.
 - Symptom: <exact error>.
-- Environment: <Termux version, Python version, device>.
+- Device: <Android version, WiFi chip, wpa_supplicant version>.
+- Interface: <wlan0 or p2p0>.
+- Output of `wifiatk doctor --json`.
 
 Task:
-Find the smallest change that makes the engine start, without modifying the
-engine file.
+Find the smallest change that makes a real wps_pin or wps_pbc attempt work.
 
 Investigate in this order:
-1. `wifiatk engine` output.
-2. `python3.14 vendor/wifux/main.py --help` and the exit code.
-3. `python3 -c "import sys; print(sys.version)"` for every candidate.
-4. The probe cache in ~/.cache/wifiatk/engine_probe.json.
-5. Whether uv or a versioned interpreter is available.
+1. `wifiatk doctor` and `wifiatk engine`.
+2. `iw dev` to confirm wlan0 exists.
+3. `wpa_cli -i wlan0 status` for the control socket.
+4. `wifiatk scan --iface wlan0 --debug` for WPS information.
+5. `wifiatk config --wpa-ctrl <socket dir>` if the socket is elsewhere.
 
 Constraints:
-- Do not patch main.py.
-- Do not add network calls.
-- Document the root cause with evidence.
+- Do not fake progress.
+- Do not claim a router is vulnerable without a real success.
+- Do not bypass WPS lockouts.
+- Keep credentials out of logs.
 
-Output:
-- Root cause.
-- Fix or workaround command.
-- A regression test if the fix is code.
+Acceptance criteria:
+- The error message names the failing command or socket.
+- A unit test covers the failure path.
+- The user can reproduce the result with the printed command.
 ```
-
----
-
-## Unslop checklist for every change
-
-- The first sentence says what changed and why.
-- No sentence starts with "This" unless the referent is obvious.
-- No three-item list where one item would do.
-- No bold words inside normal prose for emphasis.
-- No emoji in code, logs, errors or safety text.
-- Error messages say what happened and what to do next.
-- Finnish text uses real ä/ö where the word needs them.
-- The diff does not include commented-out code or changelog comments.
-- Tests name the behavior, not the implementation.

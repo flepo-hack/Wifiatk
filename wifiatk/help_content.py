@@ -5,21 +5,22 @@ SECTIONS = [
         "id": "intro",
         "title": {"fi": "Mikä WifiATK on?", "en": "What is WifiATK?"},
         "body": {
-            "fi": """WifiATK on Termuxissa toimiva käyttöliittymä WiFuX-moottorille.
-Se tekee WPS-auditoinnista selkeämpää: skannaa verkot, valitse kohde
-numerolla, valitse hyökkäystapa ja aja. Kaikki komennot ovat näkyvissä.
+            "fi": """WifiATK on Termuxissa toimiva WPS-auditointikonsoli. Se skannaa
+verkot, suodattaa WPS-verkot ja tekee oikeita WPS-yrityksiä
+wpa_supplicantin kautta.
 
-WifiATK ei ole uusi hyökkäysmoottori. Se kutsuu vendor/wifux/main.py-
-tiedostoa, joka on WiFuX v2.0 (msrofficial/WiFuX, MIT).
+WifiATK ei käytä WiFuX-moottoria. Natiivi tausta kutsuu wpa_cli-komentoja
+wps_pin ja wps_pbc. Jokainen yritys on oikea radio-operaatio.
 
 Käytä vain verkkoihin, jotka omistat tai joiden testaamiseen sinulla on
 kirjallinen lupa. Luvaton käyttö on rikos.""",
-            "en": """WifiATK is a Termux front-end for the WiFuX engine.
-It makes WPS auditing clearer: scan networks, pick a target by number,
-choose an attack mode and run. Every command is visible.
+            "en": """WifiATK is a WPS audit console for Termux. It scans networks,
+filters WPS-enabled targets and performs real WPS attempts through
+wpa_supplicant.
 
-WifiATK is not a new attack engine. It calls vendor/wifux/main.py,
-which is WiFuX v2.0 (msrofficial/WiFuX, MIT).
+WifiATK does not use the WiFuX engine. The native backend calls the
+wpa_cli wps_pin and wps_pbc commands. Every attempt is a real radio
+operation.
 
 Only use it on networks you own or have written permission to test.
 Unauthorized use is a crime.""",
@@ -29,7 +30,7 @@ Unauthorized use is a crime.""",
         "id": "install",
         "title": {"fi": "Asennus", "en": "Installation"},
         "body": {
-            "fi": """Nopea asennus yhdellä komennolla:
+            "fi": """Nopea asennus:
 
   curl -sLo installer.sh https://raw.githubusercontent.com/flepo-hack/Wifiatk/main/installer.sh
   bash installer.sh
@@ -41,10 +42,6 @@ Manuaalinen asennus:
   git clone https://github.com/flepo-hack/Wifiatk
   cd Wifiatk
   bash install.sh
-
-Asennuksen jälkeen komento on käytettävissä mistä tahansa:
-
-  wifiatk
 
 Päivitys:
 
@@ -66,10 +63,6 @@ Manual install:
   cd Wifiatk
   bash install.sh
 
-After installation the command works from any directory:
-
-  wifiatk
-
 Update:
 
   wifiatk update
@@ -87,535 +80,383 @@ Uninstall:
 
   - Android-laitteen, jossa on root (Magisk tai KernelSU)
   - Termux F-Droidista (ei Play Store -versiota)
-  - Wi-Fi-sovittimen, jonka wlan0 toimii
-  - Python 3.14 (WiFuX-moottorin marshal-muoto vaatii sen)
+  - wpa_supplicant ja wpa_cli
+  - iw tai iwlist skannausta varten
+  - wlan0-liittymän
 
 Tarkista root:
 
   su -c id
 
-Jos root puuttuu, WifiATK näyttää ohjeen. Älä yritä kiertää rootin
-puuttumista. WiFuX tarvitsee sen wpa_supplicantin ja wlan0:n hallintaan.
-
-WifiATK kysyy rootin vasta skannauksessa tai hyökkäyksessä. Koko istunto
-rootina onnistuu komennolla:
-
-  wifiatk root
-
 Tarkista ympäristö:
 
   wifiatk doctor
 
-Python 3.14:n asennus:
+Asenna puuttuvat:
 
   wifiatk doctor --fix
 
-Tai käsin:
-
-  pkg upgrade -y
-  pkg install python
-  wifiatk doctor""",
+Python 3.14:ää ei enää tarvita. WifiATK käyttää wpa_supplicantia.""",
             "en": """You need:
 
   - A rooted Android device (Magisk or KernelSU)
   - Termux from F-Droid (not the Play Store build)
-  - A Wi-Fi adapter that exposes wlan0
-  - Python 3.14 (the WiFuX engine's marshal format needs it)
+  - wpa_supplicant and wpa_cli
+  - iw or iwlist for scanning
+  - a wlan0 interface
 
 Check root:
 
   su -c id
 
-If root is missing, WifiATK shows guidance. Do not try to bypass the
-root requirement. WiFuX needs it to control wpa_supplicant and wlan0.
-
-WifiATK asks for root only when a scan or attack needs it. To run the
-whole session as root:
-
-  wifiatk root
-
 Check the environment:
 
   wifiatk doctor
 
-Install Python 3.14:
+Install missing pieces:
 
   wifiatk doctor --fix
 
-Or manually:
-
-  pkg upgrade -y
-  pkg install python
-  wifiatk doctor""",
+Python 3.14 is no longer needed. WifiATK uses wpa_supplicant.""",
         },
     },
     {
         "id": "interface",
-        "title": {"fi": "Verkkoliittymän löytäminen", "en": "Finding your interface"},
+        "title": {"fi": "Liittymä: wlan0 vai p2p0?", "en": "Interface: wlan0 or p2p0?"},
         "body": {
-            "fi": """Yleisin liittymä on wlan0. Tarkista:
+            "fi": """Android näyttää usein kaksi liittymää: wlan0 ja p2p0. p2p0 on
+P2P-liittymä, ei pää-WiFi. WifiATK valitsee wlan0:n automaattisesti.
 
-  ip link show
+Pakota liittymä:
+
+  wifiatk config --iface wlan0
+  wifiatk scan --iface wlan0
+
+Tarkista liittymät:
+
   iw dev
 
-WifiATK löytää langattomat liittymät automaattisesti. Jos niitä on
-useita, valitse oikea asetuksista:
+Jos skannaus ei löydä WPS-verkkoja, tallenna raakatuloste:
 
-  wifiatk config --iface wlan1
+  wifiatk scan --iface wlan0 --debug
 
-Vinkit:
+Tiedosto tallentuu:
 
-  - Kytke puhelimen WiFi pois päältä ennen ajoa, jos WiFuX valittaa
-    "Device or resource busy".
-  - Kytke mobiil hotspot päälle estääksesi Androidin puuttumisen.
-  - Poista GPS/Location käytöstä, jos skannaus ei löydä verkkoja.
-  - Jos wpa_supplicant kaatuu: pkill wpa_supplicant ja yritä uudelleen.""",
-            "en": """The usual interface is wlan0. Check:
+  ~/.local/share/wifiatk/logs/scan-*.txt""",
+            "en": """Android often exposes two interfaces: wlan0 and p2p0. p2p0 is a
+P2P interface, not the main WiFi. WifiATK picks wlan0 automatically.
 
-  ip link show
+Force the interface:
+
+  wifiatk config --iface wlan0
+  wifiatk scan --iface wlan0
+
+List interfaces:
+
   iw dev
 
-WifiATK discovers wireless interfaces automatically. If there are
-several, choose the right one in settings:
+If a scan finds no WPS networks, save the raw output:
 
-  wifiatk config --iface wlan1
+  wifiatk scan --iface wlan0 --debug
 
-Tips:
+The file is saved under:
 
-  - Turn the phone's WiFi off before running if WiFuX reports
-    "Device or resource busy".
-  - Turn on the mobile hotspot to stop Android from touching wlan0.
-  - Disable GPS/Location if scans find no networks.
-  - If wpa_supplicant crashes: pkill wpa_supplicant and retry.""",
+  ~/.local/share/wifiatk/logs/scan-*.txt""",
         },
     },
     {
         "id": "scan",
         "title": {"fi": "Skannaus", "en": "Scanning"},
         "body": {
-            "fi": """Skannaa lähellä olevat verkot:
+            "fi": """Skannaa:
 
   wifiatk scan
 
-Tuloksessa näkyvät SSID, BSSID, kanava, signaali, WPS-tila ja lukko.
-Valitse kohde numerolla interaktiivisessa tilassa.
+Vain WPS-verkot:
 
-JSON tuloste (esim. skripteille):
+  wifiatk scan --json | python3 -c 'import json,sys; print([n["ssid"] for n in json.load(sys.stdin)["networks"] if n["wps"]])'
 
-  wifiatk scan --json
-
-Ilman rootia voit kokeilla käyttöliittymää esimerkkidatalla:
-
-  wifiatk scan --demo
-  wifiatk web --demo
-
-Skannaus käyttää iw-työkalua ja varalla iwlistiä. Jos molemmat
-puuttuvat:
-
-  pkg install iw""",
-            "en": """Scan nearby networks:
+Skannaus käyttää iw:tä ja varalla iwlistiä. Jos verkkoja löytyy mutta
+WPS puuttuu, reitittimen WPS on pois päältä tai se ei mainosta sitä.""",
+            "en": """Scan:
 
   wifiatk scan
 
-Results show SSID, BSSID, channel, signal, WPS state and lock.
-Pick a target by number in interactive mode.
+Only WPS networks:
 
-JSON output (for scripts):
+  wifiatk scan --json | python3 -c 'import json,sys; print([n["ssid"] for n in json.load(sys.stdin)["networks"] if n["wps"]])'
 
-  wifiatk scan --json
-
-Without root you can try the UI with sample data:
-
-  wifiatk scan --demo
-  wifiatk web --demo
-
-Scanning uses iw, with iwlist as a fallback. If both are missing:
-
-  pkg install iw""",
+Scanning uses iw and falls back to iwlist. If networks are found but
+WPS is missing, the router has WPS off or does not advertise it.""",
         },
     },
     {
         "id": "modes",
         "title": {"fi": "Hyökkäystavat", "en": "Attack modes"},
         "body": {
-            "fi": """Pixie Dust (-K)
-  Nopein tapa. Yrittää ratkaista WPS-PINin. Aloita tästä.
-  Toimii vain reitittimillä, joissa on tunnettu heikkous.
+            "fi": """1. PIN-yritys (natiivi)
 
-Bruteforce (-B)
-  Kokeilee PIN-koodeja yksi kerrallaan. Hidas. Voi lukita reitittimen.
-  Käytä vain omaan verkkoon ja harkiten.
+   Kokeilee oletus-PINejä ja BSSID-pohjaisia PINejä wpa_cli-komennolla
+   wps_pin. Tämä on oikea online-yritys. Väärä PIN voi kuluttaa
+   reitittimen lukituskiintiötä.
 
-PBC (--pbc)
-  Push Button Connect. Vaatii reitittimen painonapin painamisen.
-  Harvoin hyödyllinen auditointiin.
+2. PBC / painonappi
 
-Auto (--auto)
-  Käy läpi kaikki WPS-verkot kerran: Pixie, oletus-PINit ja ehdotetut
-  PINit. Hyvä kun haluat nopean yleiskuvan omasta ympäristöstä.
+   Lähettää wps_pbc-komennon. Paina reitittimen WPS-painiketta, kun
+   WifiATK pyytää. Tämä on nopein tapa, jos reitittimessä on painike.
 
-Suositeltu järjestys:
+3. Pixie Dust
 
-  1. wifiatk scan
-  2. Pixie Dust
-  3. Jos ei onnistu, tarkista haavoittuvuus: --check-vuln
-  4. Vasta sen jälkeen harkitse bruteforcea.""",
-            "en": """Pixie Dust (-K)
-  Fastest mode. Tries to recover the WPS PIN. Start here.
-  Works only on routers with a known weakness.
+   Vaatii monitor-tilan ja reaverin. Natiivi wpa_supplicant-tausta ei
+   tue tätä eikä teeskentele sitä. WifiATK kertoo sen suoraan.
 
-Bruteforce (-B)
-  Tries PINs one by one. Slow. Can lock the router.
-  Use only on your own network and with care.
+4. Auto
 
-PBC (--pbc)
-  Push Button Connect. Requires pressing the router button.
-  Rarely useful for auditing.
+   Kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
 
-Auto (--auto)
-  Tries every WPS network once: Pixie, default PINs and suggested PINs.
-  Good for a quick overview of your own environment.
+WPS-lukitus: jos reititin lukittuu, odota tai käynnistä se uudelleen.
+Älä yritä ohittaa lukkoa.""",
+            "en": """1. PIN attempt (native)
 
-Suggested order:
+   Tries default PINs and BSSID-derived PINs with the wpa_cli wps_pin
+   command. This is a real online attempt. A wrong PIN can consume the
+   router's lockout budget.
 
-  1. wifiatk scan
-  2. Pixie Dust
-  3. If it fails, check vulnerability: --check-vuln
-  4. Only then consider bruteforce.""",
+2. PBC / push button
+
+   Sends wps_pbc. Press the router's WPS button when WifiATK asks. This
+   is the fastest path when the router has a button.
+
+3. Pixie Dust
+
+   Needs monitor mode and reaver. The native wpa_supplicant backend does
+   not support it and does not fake it. WifiATK says so directly.
+
+4. Auto
+
+   Tries default PINs on every WPS network found.
+
+WPS lockout: if the router locks, wait or power-cycle it. Do not try to
+bypass the lock.""",
         },
     },
     {
         "id": "guided",
         "title": {"fi": "Ohjattu aloitus", "en": "Guided start"},
         "body": {
-            "fi": """Pelkkä komento:
+            "fi": """Ohjattu aloitus tekee samat vaiheet kuin valikko:
 
-  wifiatk
+  1. Tarkistaa ympäristön
+  2. Skannaa verkot
+  3. Näyttää vain WPS-verkot
+  4. Kysyy hyökkäystavan
+  5. Vahvistaa luvan (OWN)
+  6. Ajaa natiivin WPS-yrityksen
+  7. Tallentaa raportin onnistuessa
 
-avaa valikon. Valitse 1 (Ohjattu aloitus). Se tekee järjestyksessä:
+Käynnistä:
 
-  1. Hyväksyy käyttöehdot (kerran)
-  2. Tarkistaa rootin, työkalut ja liittymän
-  3. Skannaa verkot
-  4. Pyytää valitsemaan kohteen
-  5. Pyytää valitsemaan hyökkäystavan
-  6. Vahvistaa, että omistat verkon
-  7. Ajaa WiFuX-moottorin ja näyttää tuloksen
+  wifiatk guided
 
-Turvallinen dry-run näyttää komennon ilman ajoa:
+tai valikosta:
 
-  wifiatk attack --bssid AA:BB:CC:DD:EE:FF --mode pixie --dry-run
+  wifiatk""",
+            "en": """Guided start does the same steps as the menu:
 
-Automaatioon:
+  1. Checks the environment
+  2. Scans networks
+  3. Shows only WPS networks
+  4. Asks for the attack mode
+  5. Confirms authorization (OWN)
+  6. Runs the native WPS attempt
+  7. Saves a report on success
 
-  wifiatk attack --iface wlan0 --bssid AA:BB:CC:DD:EE:FF --mode pixie --authorized --yes""",
-            "en": """Just run:
+Start it:
 
-  wifiatk
+  wifiatk guided
 
-to open the menu. Pick 1 (Guided start). It does this in order:
+or from the menu:
 
-  1. Accepts the terms (once)
-  2. Checks root, tools and the interface
-  3. Scans networks
-  4. Asks you to pick a target
-  5. Asks you to pick an attack mode
-  6. Confirms that you own the network
-  7. Runs the WiFuX engine and shows the result
-
-A safe dry-run prints the command without running it:
-
-  wifiatk attack --bssid AA:BB:CC:DD:EE:FF --mode pixie --dry-run
-
-For automation:
-
-  wifiatk attack --iface wlan0 --bssid AA:BB:CC:DD:EE:FF --mode pixie --authorized --yes""",
+  wifiatk""",
         },
     },
     {
         "id": "sessions",
-        "title": {"fi": "Istunnot ja raportit", "en": "Sessions and reports"},
+        "title": {"fi": "Raportit", "en": "Reports"},
         "body": {
-            "fi": """WiFuX tallentaa istunnot ja raportit kotihakemistoosi:
+            "fi": """Onnistuneet tulokset tallennetaan:
 
-  ~/.WiFuX/sessions/
-  ~/.WiFuX/reports/
-
-WifiATK löytää ne automaattisesti:
-
-  wifiatk sessions          # listaa istunnot
-  wifiatk resume --bssid AA:BB:CC:DD:EE:FF
-  wifiatk reports           # listaa raportit
-  wifiatk reports --cracked # näytä murretut verkot
-  wifiatk reports --open    # avaa uusin raportti
-
-Raportin saa myös suoraan ajosta:
-
-  wifiatk attack --bssid AA:BB:CC:DD:EE:FF --mode pixie --report
+  ~/.local/share/wifiatk/reports/
 
 Tiedostot:
 
-  stored_latest.json   viimeisimmät tulokset
-  stored.csv / .txt    legacy-muoto
-  wifux_report_*.html  HTML-raportti
-  wifux_report_*.json  JSON-raportti""",
-            "en": """WiFuX stores sessions and reports in your home directory:
+  wifiatk-*.json   JSON-raportti
+  wifiatk-*.html   HTML-raportti (jos valittu)
+  cracked.json     onnistuneet PINit ja PSK:t
 
-  ~/.WiFuX/sessions/
-  ~/.WiFuX/reports/
+Listaa:
 
-WifiATK finds them automatically:
+  wifiatk reports
+  wifiatk reports --cracked
 
-  wifiatk sessions          # list sessions
-  wifiatk resume --bssid AA:BB:CC:DD:EE:FF
-  wifiatk reports           # list reports
-  wifiatk reports --cracked # show cracked networks
-  wifiatk reports --open    # open the latest report
+Natiivi tausta ei tallenna keskeytyviä istuntoja, joten resume-komentoa
+ei tarvita.""",
+            "en": """Successful results are stored in:
 
-Ask for a report directly from a run:
-
-  wifiatk attack --bssid AA:BB:CC:DD:EE:FF --mode pixie --report
+  ~/.local/share/wifiatk/reports/
 
 Files:
 
-  stored_latest.json   latest results
-  stored.csv / .txt    legacy format
-  wifux_report_*.html  HTML report
-  wifux_report_*.json  JSON report""",
+  wifiatk-*.json   JSON report
+  wifiatk-*.html   HTML report (if selected)
+  cracked.json     cracked PINs and PSKs
+
+List them:
+
+  wifiatk reports
+  wifiatk reports --cracked
+
+The native backend does not save resumable sessions, so there is no
+resume command.""",
         },
     },
     {
         "id": "web",
         "title": {"fi": "Web-käyttöliittymä", "en": "Web dashboard"},
         "body": {
-            "fi": """Käynnistä paikallinen dashboard:
+            "fi": """Käynnistä web-käyttöliittymä:
 
   wifiatk web
 
-Se avaa osoitteen muodossa:
+Avaa tulostettu osoite, jossa on token. Älä jaa osoitetta.
 
-  http://127.0.0.1:8787/?token=...
-
-Token suojaa API:n. Älä jaa linkkiä. Palvelin kuuntelee oletuksena
-vain localhostissa. Samaan WiFi-verkkoon avaaminen vaatii erikseen:
-
-  wifiatk web --host 0.0.0.0 --allow-remote
-
-Sitä ei suositella. Käytä vain luotetussa verkossa.
-
-Demo ilman rootia:
+Demo-tila:
 
   wifiatk web --demo
 
-Dashboardista voit skannata, valita kohteen, ajaa hyökkäyksen ja
-seurata lokia reaaliajassa. Hyökkäys vaatii aina luvan vahvistamisen.""",
-            "en": """Start the local dashboard:
+Demo ei käytä radiota. Oikea hyökkäys vaatii rootin ja luvan.""",
+            "en": """Start the web dashboard:
 
   wifiatk web
 
-It prints a URL like:
+Open the printed URL with the token. Do not share the URL.
 
-  http://127.0.0.1:8787/?token=...
-
-The token protects the API. Do not share the link. The server listens
-on localhost only by default. Exposing it to the LAN requires:
-
-  wifiatk web --host 0.0.0.0 --allow-remote
-
-This is not recommended. Use only on a trusted network.
-
-Demo without root:
+Demo mode:
 
   wifiatk web --demo
 
-From the dashboard you can scan, pick a target, run an attack and
-watch the log live. The attack always requires authorization confirmation.""",
+Demo does not use the radio. A real attack needs root and authorization.""",
         },
     },
     {
         "id": "troubleshooting",
-        "title": {"fi": "Vianetsintä", "en": "Troubleshooting"},
+        "title": {"fi": "Vianmääritys", "en": "Troubleshooting"},
         "body": {
-            "fi": """"Run it as root"
-  Aja rootina: wifiatk root ... tai korjaa root: wifiatk doctor --fix
+            "fi": """Ei WPS-verkkoja:
 
-"no superuser binary detected"
-  Asenna Magisk/KernelSU ja salli Termux. Kokeile myös WiFuX:n fix.sh:
-  bash vendor/wifux/fix.sh
+  - Tarkista, että WPS on päällä reitittimessä.
+  - Varmista liittymä: iw dev
+  - Pakota wlan0: wifiatk scan --iface wlan0 --debug
+  - Katso raakatuloste: grep -i WPS ~/.local/share/wifiatk/logs/scan-*.txt
 
-"Unable to up interface"
-  Tarkista nimi: ip link show. Aseta se: wifiatk config --iface wlan1
+WPS-tausta ei valmis:
 
-"Device or resource busy (-16)"
-  Kytke WiFi pois ja takaisin päälle. Käynnistä mobiili hotspot.
+  wifiatk doctor --fix
+  pkg install wpa-supplicant
 
-"wpa_supplicant failed"
-  pkill wpa_supplicant ja yritä uudelleen.
+wpa_cli ei löydä control-socketia:
 
-"Ei WPS-verkkoja"
-  Poista GPS/Location. Kytke WiFi pois/päälle. Siirry lähemmäs.
+  wifiatk config --wpa-ctrl /polku/sockets
+  wifiatk doctor
 
-"bad marshal data"
-  WiFuX-moottori tarvitsee Python 3.14:n. Aja: wifiatk doctor --fix
+Pixie Dust ei toimi:
 
-Reititin lukittuu
-  Odota lukon vanhenemista. Käytä --lock-delay 120 tai -L harkiten.
+  - Se vaatii monitor-tilan ja reaverin.
+  - Natiivi tausta ei tue sitä. Käytä PBC:tä tai PINiä.""",
+            "en": """No WPS networks:
 
-Kaikki lokit:
-  ~/.local/share/wifiatk/logs/""",
-            "en": """\"Run it as root\"
-  Run as root: wifiatk root ... or repair root: wifiatk doctor --fix
+  - Check that WPS is enabled on the router.
+  - Verify the interface: iw dev
+  - Force wlan0: wifiatk scan --iface wlan0 --debug
+  - Inspect the raw output: grep -i WPS ~/.local/share/wifiatk/logs/scan-*.txt
 
-\"no superuser binary detected\"
-  Install Magisk/KernelSU and grant Termux access. Also try WiFuX fix.sh:
-  bash vendor/wifux/fix.sh
+WPS backend not ready:
 
-\"Unable to up interface\"
-  Check the name: ip link show. Set it: wifiatk config --iface wlan1
+  wifiatk doctor --fix
+  pkg install wpa-supplicant
 
-\"Device or resource busy (-16)\"
-  Turn WiFi off and on again. Start the mobile hotspot.
+wpa_cli cannot find a control socket:
 
-\"wpa_supplicant failed\"
-  pkill wpa_supplicant and retry.
+  wifiatk config --wpa-ctrl /path/sockets
+  wifiatk doctor
 
-\"No WPS networks\"
-  Disable GPS/Location. Toggle WiFi. Move closer.
+Pixie Dust does not work:
 
-\"bad marshal data\"
-  The WiFuX engine needs Python 3.14. Run: wifiatk doctor --fix
-
-Router keeps locking
-  Wait for the lock to expire. Use --lock-delay 120 or -L with care.
-
-All logs:
-  ~/.local/share/wifiatk/logs/""",
+  - It needs monitor mode and reaver.
+  - The native backend does not support it. Use PBC or PIN.""",
         },
     },
     {
         "id": "safety",
-        "title": {"fi": "Turvallisuus ja laki", "en": "Safety and law"},
+        "title": {"fi": "Turvallinen käyttö", "en": "Safe use"},
         "body": {
-            "fi": """WifiATK on tarkoitettu omien verkkojen WPS-auditointiin.
+            "fi": """WifiATK on tarkoitettu omien tai luvallisten verkkojen
+WPS-asetusten auditointiin.
 
-Sallittua:
-  - Oman reitittimen WPS-asetusten tarkistaminen
-  - Verkko, jonka testaamiseen sinulla on kirjallinen lupa
-  - Oppilaitoksen labra, jossa on lupa
+Älä:
 
-Kiellettyä:
-  - Naapurin, yrityksen tai julkisen verkon testaaminen ilman lupaa
-  - Salasanojen kerääminen muiden käyttöön
-  - Palvelun estäminen (DoS)
+  - hyökkää verkkoihin ilman lupaa
+  - käytä tätä naapureiden, yritysten tai julkisten verkkojen testaamiseen
+  - ohita WPS-lukkoja tai reitittimen suojauksia
 
-Luvaton verkkoon tunkeutuminen on rikos myös Suomessa
-(rikoslaki 38 luku). Tekijä vastaa seurauksista.
+Luvaton verkkoon tunkeutuminen on rikos. Tekijä vastaa käytöksestään.""",
+            "en": """WifiATK is for auditing WPS settings on networks you own or are
+authorized to test.
 
-WifiATK ei lähetä telemetriaa. Tulokset tallennetaan vain laitteellesi.""",
-            "en": """WifiATK is for WPS auditing of your own networks.
+Do not:
 
-Allowed:
-  - Checking the WPS settings of your own router
-  - A network you have written permission to test
-  - A lab environment with permission
+  - attack networks without permission
+  - use it against neighbours, businesses or public networks
+  - bypass WPS locks or router protections
 
-Not allowed:
-  - Testing a neighbour's, company's or public network without permission
-  - Collecting passwords for others to use
-  - Denial of service
-
-Unauthorized access to a network is a crime. You are responsible for
-the consequences.
-
-WifiATK sends no telemetry. Results stay on your device.""",
+Unauthorized access is a crime. You are responsible for your actions.""",
         },
     },
     {
         "id": "commands",
-        "title": {"fi": "Komentoviitteet", "en": "Command reference"},
+        "title": {"fi": "Komennot", "en": "Commands"},
         "body": {
-            "fi": """  wifiatk                         interaktiivinen valikko
-  wifiatk root [komento]          aja rootina su/sudo:n kautta
-  wifiatk guided                  ohjattu aloitus
-  wifiatk scan [--json] [--demo]  skannaa verkot
-  wifiatk attack --bssid MAC --mode pixie|brute|pbc|auto
-  wifiatk auto                    automaattinen kiertue
-  wifiatk sessions                listaa istunnot
-  wifiatk resume --bssid MAC      jatka istuntoa
-  wifiatk reports [--cracked] [--open]
-  wifiatk doctor [--fix]          tarkista/ korjaa ympäristö
-  wifiatk help [osio]             ohjeet
-  wifiatk web [--demo] [--port N] web-dashboard
-  wifiatk config [--show]         asetukset
-  wifiatk engine                  moottorin tila
-  wifiatk terms [--reset]         käyttöehdot
-  wifiatk update                  päivitä
-  wifiatk version                 versio
-  wifiatk about                   tietoja
-
-Hyökkäyksen lisävalinnat:
-
-  --iface wlan0            liittymä
-  --report                 HTML-raportti onnistumisesta
-  --json-out FILE          JSON-tulos
-  --csv-out FILE           CSV-tulos
-  --log FILE               lokitiedosto
-  --check-vuln             haavoittuvuustarkistus
-  --signal-analysis        signaalianalyysi
-  --mac-changer            vaihda MAC brute-forcessa
-  --force                  Pixie force
-  --ignore-locks           ohita WPS-lukot
-  --delay N                viive PIN-yritysten välillä
-  --lock-delay N           odotus lukon jälkeen
-  --max-attempts N         PIN-yritysten yläraja
-  --m57-timeout N          M5/M7-vastausaika
-  --auto-signal DBM        auto-kiertueen signaaliraja
-  --authorized             vahvista lupa (automaatio)
-  --yes                    hyväksy käyttöehdot (automaatio)
-  --dry-run                tulosta komento, älä aja""",
-            "en": """  wifiatk                         interactive menu
-  wifiatk root [command]          run as root through su/sudo
-  wifiatk guided                  guided start
-  wifiatk scan [--json] [--demo]  scan networks
-  wifiatk attack --bssid MAC --mode pixie|brute|pbc|auto
-  wifiatk auto                    automatic sweep
-  wifiatk sessions                list sessions
-  wifiatk resume --bssid MAC      resume a session
-  wifiatk reports [--cracked] [--open]
-  wifiatk doctor [--fix]          check / fix environment
-  wifiatk help [section]          help
-  wifiatk web [--demo] [--port N] web dashboard
-  wifiatk config [--show]         settings
-  wifiatk engine                  engine status
-  wifiatk terms [--reset]         terms
-  wifiatk update                  update
-  wifiatk version                 version
-  wifiatk about                   about
-
-Extra attack options:
-
-  --iface wlan0            interface
-  --report                 HTML report on success
-  --json-out FILE          JSON result
-  --csv-out FILE           CSV result
-  --log FILE               log file
-  --check-vuln             vulnerability check
-  --signal-analysis        signal analysis
-  --mac-changer            change MAC in bruteforce
-  --force                  Pixie force
-  --ignore-locks           ignore WPS locks
-  --delay N                delay between PIN attempts
-  --lock-delay N           wait after a lock
-  --max-attempts N         PIN attempt limit
-  --m57-timeout N          M5/M7 response timeout
-  --auto-signal DBM        auto sweep signal floor
-  --authorized             confirm authorization (automation)
-  --yes                    accept terms (automation)
-  --dry-run                print the command, do not run""",
+            "fi": """  wifiatk                 valikko
+  wifiatk guided          ohjattu aloitus
+  wifiatk scan            skannaa verkot
+  wifiatk scan --debug    tallenna raakatuloste
+  wifiatk attack          hyökkää valittuun verkkoon
+  wifiatk auto            kokeile kaikki WPS-verkot
+  wifiatk reports         listaa raportit
+  wifiatk doctor          tarkista ympäristö
+  wifiatk doctor --fix    asenna puuttuvat
+  wifiatk web             web-käyttöliittymä
+  wifiatk engine          WPS-taustan tila
+  wifiatk config          asetukset
+  wifiatk update          päivitä
+  wifiatk root            aja rootina""",
+            "en": """  wifiatk                 menu
+  wifiatk guided          guided start
+  wifiatk scan            scan networks
+  wifiatk scan --debug    save raw scan output
+  wifiatk attack          attack the selected network
+  wifiatk auto            try every WPS network
+  wifiatk reports         list reports
+  wifiatk doctor          check the environment
+  wifiatk doctor --fix    install missing pieces
+  wifiatk web             web dashboard
+  wifiatk engine          WPS backend status
+  wifiatk config          settings
+  wifiatk update          update
+  wifiatk root            run as root""",
         },
     },
 ]
-
 
 def section_ids():
     return [section["id"] for section in SECTIONS]

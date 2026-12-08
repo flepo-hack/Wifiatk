@@ -108,7 +108,7 @@ STRINGS = {
     "menu.web": {"fi": "Web-käyttöliittymä", "en": "Web dashboard"},
     "menu.settings": {"fi": "Asetukset", "en": "Settings"},
     "menu.about": {"fi": "Tietoja ja käyttöehdot", "en": "About and terms"},
-    "menu.engine": {"fi": "Moottorin tila", "en": "Engine status"},
+    "menu.engine": {"fi": "WPS-taustan tila", "en": "WPS backend status"},
     "menu.prompt": {"fi": "Valitse numero", "en": "Pick a number"},
 
     # Scan
@@ -133,6 +133,10 @@ STRINGS = {
     "scan.no_wps": {
         "fi": "Löytyi {count} verkkoa, mutta ei WPS-verkkoja. Kytke WPS päälle reitittimessä.",
         "en": "Found {count} networks but none advertise WPS. Enable WPS on the router.",
+    },
+    "scan.no_wps_targets": {
+        "fi": "Ei WPS-verkkoja. Kytke WPS päälle reitittimessä tai siirry lähemmäs.",
+        "en": "No WPS networks. Enable WPS on the router or move closer.",
     },
     "scan.p2p_hint": {
         "fi": "p2p0 ei ole pää-WiFi. Kokeile: wifiatk config --iface wlan0",
@@ -167,10 +171,10 @@ STRINGS = {
 
     # Attack
     "attack.title": {"fi": "Hyökkäys", "en": "Attack"},
-    "attack.mode_pixie": {"fi": "Pixie Dust (nopea, kokeile ensin)", "en": "Pixie Dust (fast, try first)"},
-    "attack.mode_brute": {"fi": "Bruteforce (hidas, kattava)", "en": "Bruteforce (slow, thorough)"},
-    "attack.mode_pbc": {"fi": "PBC / painonappi", "en": "PBC / push button"},
-    "attack.mode_auto": {"fi": "Auto-kiertue kaikkiin WPS-verkkoihin", "en": "Auto sweep all WPS networks"},
+    "attack.mode_brute": {"fi": "PIN-yritys (oletus-PINit, natiivi)", "en": "PIN attempt (default PINs, native)"},
+    "attack.mode_pbc": {"fi": "PBC / painonappi (natiivi)", "en": "PBC / push button (native)"},
+    "attack.mode_pixie": {"fi": "Pixie Dust (vaatii reaverin ja monitor-tilan)", "en": "Pixie Dust (needs reaver and monitor mode)"},
+    "attack.mode_auto": {"fi": "Auto: kokeile kaikki WPS-verkot", "en": "Auto: try all WPS networks"},
     "attack.choose_mode": {"fi": "Valitse hyökkäystapa", "en": "Choose attack mode"},
     "attack.describe_pixie": {
         "fi": "Pixie Dust yrittää ratkaista WPS-PINin nopeasti. Aloita tästä.",
@@ -205,15 +209,20 @@ STRINGS = {
     "attack.lock_delay": {"fi": "Odotus WPS-lukon jälkeen (s)", "en": "Wait after WPS lock (s)"},
     "attack.max_attempts": {"fi": "Max PIN-yrityksiä (0 = rajaton)", "en": "Max PIN attempts (0 = unlimited)"},
     "attack.m57": {"fi": "M5/M7-vastausaika (s)", "en": "M5/M7 response timeout (s)"},
-    "attack.extra": {"fi": "Lisäkomennon argumentit (edistynyt)", "en": "Extra engine arguments (advanced)"},
+    "attack.extra": {"fi": "Lisäargumentit (edistynyt)", "en": "Extra arguments (advanced)"},
     "attack.command": {"fi": "Komento", "en": "Command"},
-    "attack.running": {"fi": "Ajetaan WiFuX-moottoria...", "en": "Running the WiFuX engine..."},
-    "attack.finished": {"fi": "Ajo päättyi (koodi {code}).", "en": "Run finished (exit code {code})."},
+    "attack.running": {"fi": "Ajetaan natiivia WPS-taustaa (wpa_supplicant)...", "en": "Running the native WPS backend (wpa_supplicant)..."},
+    "attack.success": {"fi": "WPS avattu.", "en": "WPS cracked."},
+    "attack.pin": {"fi": "WPS PIN", "en": "WPS PIN"},
+    "attack.psk": {"fi": "WiFi-salasana (PSK)", "en": "WiFi passphrase (PSK)"},
+    "attack.report_saved": {"fi": "Raportti: {path}", "en": "Report: {path}"},
     "attack.failed": {"fi": "Ajo epäonnistui.", "en": "Run failed."},
+    "attack.resume_unsupported": {"fi": "Natiivi tausta ei tue jatkamista. Käytä PIN- tai PBC-yritystä.", "en": "The native backend has no resumable sessions. Use a PIN or PBC attempt."},
+    "attack.pixie_hint": {"fi": "Pixie Dust vaatii monitor-tilan ja reaverin. Kokeile PBC:tä tai PINiä.", "en": "Pixie Dust needs monitor mode and reaver. Try PBC or PIN."},
     "attack.interrupted": {"fi": "Keskeytetty.", "en": "Interrupted."},
     "attack.no_engine": {
-        "fi": "WiFuX-moottoria ei löytynyt. Aja asennus uudelleen tai: wifiatk doctor",
-        "en": "WiFuX engine not found. Re-run the installer or: wifiatk doctor",
+        "fi": "WPS-tausta ei ole valmis. Aja: wifiatk doctor --fix",
+        "en": "WPS backend is not ready. Run: wifiatk doctor --fix",
     },
     "attack.root_hint": {
         "fi": "Vinkki: aja rootina: wifiatk root attack ...",
@@ -249,20 +258,20 @@ STRINGS = {
     "doctor.root_ok": {"fi": "Root-oikeus käytettävissä", "en": "Root access available"},
     "doctor.root_missing": {"fi": "Root puuttuu. Asenna Magisk/KernelSU ja salli Termux.", "en": "No root. Install Magisk/KernelSU and grant Termux access."},
     "doctor.su_missing": {"fi": "su-binääriä ei löytynyt. Kokeile: wifiatk doctor --fix", "en": "No su binary found. Try: wifiatk doctor --fix"},
-    "doctor.engine_ok": {"fi": "WiFuX-moottori löytyi: {path}", "en": "WiFuX engine found: {path}"},
-    "doctor.engine_missing": {"fi": "WiFuX-moottoria ei löytynyt.", "en": "WiFuX engine not found."},
+    "doctor.engine_ok": {"fi": "WPS-tausta löytyi: {path}", "en": "WPS backend found: {path}"},
+    "doctor.engine_missing": {"fi": "WPS-taustaa ei löytynyt.", "en": "WPS backend not found."},
     "doctor.python_ok": {"fi": "Yhteensopiva Python: {version}", "en": "Compatible Python: {version}"},
     "doctor.python_bad": {
-        "fi": "WiFuX tarvitsee Python 3.14:n (marshal-muoto). Aja: wifiatk doctor --fix tai: pkg upgrade -y && pkg install python",
-        "en": "WiFuX needs Python 3.14 (marshal format). Run: wifiatk doctor --fix, or: pkg upgrade -y && pkg install python",
+        "fi": "WPS-tausta tarvitsee wpa-supplicantin. Aja: wifiatk doctor --fix",
+        "en": "The WPS backend needs wpa-supplicant. Run: wifiatk doctor --fix",
     },
     "doctor.iface_ok": {"fi": "Langaton liittymä: {iface}", "en": "Wireless interface: {iface}"},
     "doctor.iface_missing": {"fi": "Ei langatonta liittymää. Kytke WiFi päälle.", "en": "No wireless interface. Turn WiFi on."},
     "doctor.tools_missing": {"fi": "Puuttuvat työkalut: {tools}", "en": "Missing tools: {tools}"},
     "doctor.rfkill_blocked": {"fi": "WiFi on rfkill-estetty. Aja: rfkill unblock wifi", "en": "WiFi is rfkill-blocked. Run: rfkill unblock wifi"},
     "doctor.wpa_running": {
-        "fi": "wpa_supplicant on käynnissä. WiFuX voi tarvita sen pysäyttämisen.",
-        "en": "wpa_supplicant is running. WiFuX may need it stopped.",
+        "fi": "wpa_supplicant on käynnissä. Natiivi tausta käyttää sitä.",
+        "en": "wpa_supplicant is running. The native backend uses it.",
     },
     "doctor.fix_dirs": {"fi": "Luodaan tarvittavat hakemistot.", "en": "Creating required directories."},
     "doctor.fix_done": {"fi": "Korjaukset valmiit.", "en": "Fixes applied."},
@@ -284,7 +293,7 @@ STRINGS = {
     "settings.title": {"fi": "Asetukset", "en": "Settings"},
     "settings.lang": {"fi": "Vaihda kieli (fi/en)", "en": "Change language (fi/en)"},
     "settings.iface": {"fi": "Aseta oletusliittymä", "en": "Set default interface"},
-    "settings.engine": {"fi": "Aseta moottorin polku", "en": "Set engine path"},
+    "settings.engine": {"fi": "WPS-tausta: tila", "en": "WPS backend: status"},
     "settings.show": {"fi": "Näytä asetukset", "en": "Show settings"},
     "settings.saved": {"fi": "Asetukset tallennettu.", "en": "Settings saved."},
     "settings.config_path": {"fi": "Asetustiedosto: {path}", "en": "Config file: {path}"},
@@ -313,17 +322,17 @@ STRINGS = {
     },
 
     # Engine
-    "engine.title": {"fi": "Moottorin tila", "en": "Engine status"},
-    "engine.path": {"fi": "Polku", "en": "Path"},
+    "engine.title": {"fi": "WPS-tausta", "en": "WPS backend"},
+    "engine.path": {"fi": "Tausta", "en": "Backend"},
     "engine.python": {"fi": "Python", "en": "Python"},
     "engine.python_version": {"fi": "Python-versio", "en": "Python version"},
-    "engine.version": {"fi": "Versio", "en": "Version"},
-    "engine.probe_ok": {"fi": "Moottori vastaa.", "en": "Engine responds."},
-    "engine.probe_fail": {"fi": "Moottori ei vastaa: {error}", "en": "Engine does not respond: {error}"},
-    "engine.not_found": {"fi": "Moottoria ei löytynyt.", "en": "Engine not found."},
+    "engine.version": {"fi": "Komennot", "en": "Commands"},
+    "engine.probe_ok": {"fi": "WPS-tausta on valmis.", "en": "WPS backend is ready."},
+    "engine.probe_fail": {"fi": "WPS-tausta ei ole valmis: {error}", "en": "WPS backend is not ready: {error}"},
+    "engine.not_found": {"fi": "WPS-taustaa ei löytynyt.", "en": "WPS backend not found."},
     "engine.override_hint": {
-        "fi": "Voit asettaa polun: wifiatk config --engine /polku/WiFuX",
-        "en": "You can set the path: wifiatk config --engine /path/to/WiFuX",
+        "fi": "Voit asettaa control-socketin: wifiatk config --wpa-ctrl /polku",
+        "en": "You can set the control socket: wifiatk config --wpa-ctrl /path",
     },
 
     # About
@@ -331,18 +340,18 @@ STRINGS = {
     "about.body": {
         "fi": (
             "WifiATK {version}\n"
-            "Käyttöliittymä WiFuX-moottorille (msrofficial/WiFuX, MIT).\n"
-            "WifiATK on itsenäinen järjestelmä, ei virallinen WiFuX-julkaisu.\n\n"
+            "Natiivi WPS-taustana wpa_supplicant.\n"
+            "WifiATK on itsenäinen projekti.\n\n"
             "Tarkoitus: omien verkkojen WPS-auditointi. Ei muuhun käyttöön."
         ),
         "en": (
             "WifiATK {version}\n"
-            "A friendly front-end for the WiFuX engine (msrofficial/WiFuX, MIT).\n"
-            "WifiATK is an independent project, not an official WiFuX release.\n\n"
+            "Native WPS backend on top of wpa_supplicant.\n"
+            "WifiATK is an independent project.\n\n"
             "Purpose: WPS auditing of your own networks. No other use."
         ),
     },
-    "about.upstream": {"fi": "WiFuX: https://github.com/msrofficial/WiFuX", "en": "WiFuX: https://github.com/msrofficial/WiFuX"},
+    "about.upstream": {"fi": "wpa_supplicant: https://w1.fi/wpa_supplicant/", "en": "wpa_supplicant: https://w1.fi/wpa_supplicant/"},
     "about.license": {"fi": "Lisenssi: MIT", "en": "License: MIT"},
 
     # Update
@@ -364,8 +373,8 @@ STRINGS = {
     "error.permission": {"fi": "Lupa evätty. Tarvitset root-oikeuden.", "en": "Permission denied. Root is required."},
     "error.timeout": {"fi": "Aikakatkaisu.", "en": "Timed out."},
     "error.engine_python": {
-        "fi": "WiFuX-moottori ei toimi tällä Python-versiolla. Tarvitaan Python 3.14.",
-        "en": "The WiFuX engine does not run on this Python version. Python 3.14 is required.",
+        "fi": "WPS-tausta ei ole valmis. Aja: wifiatk doctor --fix",
+        "en": "The WPS backend is not ready. Run: wifiatk doctor --fix",
     },
 }
 

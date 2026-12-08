@@ -18,8 +18,8 @@ from urllib.parse import parse_qs, urlparse
 
 from . import __version__, guard, help_content
 from . import config as cfgmod
-from . import engine as enginemod
 from . import reports as reportsmod
+from . import wps as wpsmod
 from .system import (
     Network,
     choose_interface,
@@ -277,13 +277,11 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------
 
     def _status(self):
-        engine = enginemod.find_engine(
-            self.state.cfg.get("engine_path"), self.state.cfg.get("python_cmd"), probe=True
-        )
         interfaces = list_wireless_interfaces()
         iface = choose_interface(self.state.cfg.get("iface"), interfaces)
         if not iface and self.state.demo:
             iface = "wlan0"
+        backend_state, backend_detail = wpsmod.backend_state(iface or "wlan0")
         return {
             "version": __version__,
             "demo": self.state.demo,
@@ -292,7 +290,15 @@ class Handler(BaseHTTPRequestHandler):
             "termux": is_termux(),
             "interfaces": interfaces,
             "iface": iface,
-            "engine": engine.as_dict(),
+            "engine": {
+                "ok": backend_state == "ok",
+                "state": backend_state,
+                "dir": backend_detail,
+                "python": "",
+                "python_version": "",
+                "version": "wpa_supplicant",
+                "error": "" if backend_state == "ok" else backend_detail,
+            },
             "terms_accepted": guard.terms_accepted(self.state.cfg),
             "running": self.state.running(),
         }
@@ -368,9 +374,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         ssid = str(body.get("ssid") or "")
         bssid = str(body.get("bssid") or "")
-        mode = str(body.get("mode") or "pixie")
+        mode = str(body.get("mode") or "brute")
         confirm = str(body.get("confirm") or "")
-        if mode not in enginemod.MODES:
+        if mode not in wpsmod.MODES:
             self._error(400, "unknown mode")
             return
         if not guard.confirmation_matches(ssid, confirm):
@@ -415,19 +421,13 @@ class Handler(BaseHTTPRequestHandler):
         clean = {key: value for key, value in options.items() if key in allowed}
         network = Network(bssid=bssid, ssid=ssid or "(hidden)")
         if body.get("dry_run"):
-            engine = enginemod.find_engine(
-                self.state.cfg.get("engine_path"), self.state.cfg.get("python_cmd"), probe=True
-            )
-            if not engine.ok:
-                self._error(503, "engine not available", detail=engine.error)
-                return
-            args = enginemod.build_args(mode, iface, network.bssid or None, clean)
-            self._json(200, {"dry_run": True, "command": enginemod.shell_command(engine, args)})
+            command = wpsmod.dry_run_command(iface, network.bssid, mode, clean)
+            self._json(200, {"dry_run": True, "command": command})
             return
         job = self.state.new_job(network.ssid, mode)
 
         if self.state.demo:
-            job.command = "(demo) no engine process"
+            job.command = "(demo) native WPS backend"
             threading.Thread(target=self._demo_job, args=(job, network, mode), daemon=True).start()
         else:
             threading.Thread(
@@ -439,7 +439,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _demo_job(self, job, network, mode):
         job.status = "running"
-        for line in enginemod.demo_attack_lines(network, mode):
+        for line in wpsmod.demo_lines(network, mode):
             job.add(line)
             time.sleep(max(0.0, self.state.demo_delay))
         job.exit_code = 0
@@ -449,25 +449,28 @@ class Handler(BaseHTTPRequestHandler):
     def _real_job(self, job, iface, network, mode, options):
         job.status = "running"
         try:
-            engine = enginemod.find_engine(self.state.cfg.get("engine_path"), self.state.cfg.get("python_cmd"))
-            if not engine.ok:
-                job.add("[X] WiFuX engine not available: {}".format(engine.error))
-                job.exit_code = 1
-                job.status = "error"
-                return
-            args = enginemod.build_args(mode, iface, network.bssid or None, options)
-            job.command = enginemod.shell_command(engine, args)
+            job.command = wpsmod.dry_run_command(iface, network.bssid, mode, options)
             job.add("[i] {}".format(job.command))
-            code, log_path, _display = enginemod.run_engine(
-                engine,
-                args,
-                log_path=options.get("log_file"),
-                on_line=job.add,
-            )
-            job.exit_code = code
-            job.status = "done" if code == 0 else "error"
-            if log_path:
-                job.add("[i] log: {}".format(log_path))
+            if mode == "auto" and not network.bssid:
+                scanned = scan_networks(iface)
+                targets = [item for item in scanned.networks if item.wps]
+                if not targets:
+                    job.add("[!] no WPS networks found")
+                    job.exit_code = 1
+                    job.status = "error"
+                    return
+                result = None
+                for target in targets:
+                    job.add("[i] target: {} ({})".format(target.ssid or "(hidden)", target.bssid))
+                    result = wpsmod.run_attack(iface, target, "brute", options, on_line=job.add)
+                    if result.ok:
+                        break
+            else:
+                result = wpsmod.run_attack(iface, network, mode, options, on_line=job.add)
+            job.exit_code = 0 if result and result.ok else 1
+            job.status = "done" if result and result.ok else "error"
+            if result and result.report:
+                job.add("[i] report: {}".format(result.report))
         except Exception as exc:  # keep the dashboard alive
             job.add("[X] {}".format(exc))
             job.exit_code = 1

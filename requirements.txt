@@ -1,3 +1,3 @@
 # WifiATK uses only the Python standard library.
-# The WiFuX engine in vendor/wifux/ also uses only the standard library.
+# The native WPS backend calls wpa_cli; install it with: pkg install wpa-supplicant
 # No pip packages are required.

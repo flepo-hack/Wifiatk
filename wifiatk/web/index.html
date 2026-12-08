@@ -40,8 +40,8 @@
         <dl class="kv" id="status-list">
           <div><dt data-i18n="root">Root</dt><dd id="kv-root">...</dd></div>
           <div><dt data-i18n="interface">Interface</dt><dd id="kv-iface">...</dd></div>
-          <div><dt data-i18n="engine">Engine</dt><dd id="kv-engine">...</dd></div>
-          <div><dt data-i18n="python">Python</dt><dd id="kv-python">...</dd></div>
+          <div><dt data-i18n="engine">WPS backend</dt><dd id="kv-engine">...</dd></div>
+          <div><dt data-i18n="python">Socket</dt><dd id="kv-python">...</dd></div>
           <div><dt data-i18n="terms">Terms</dt><dd id="kv-terms">...</dd></div>
         </dl>
         <label class="field">
@@ -64,19 +64,19 @@
         <fieldset class="modes">
           <legend data-i18n="mode">Attack mode</legend>
           <label class="mode-card">
-            <input type="radio" name="mode" value="pixie" checked>
-            <span class="mode-title" data-i18n="mode_pixie">Pixie Dust</span>
-            <span class="mode-desc" data-i18n="mode_pixie_desc">Fast. Try this first.</span>
-          </label>
-          <label class="mode-card">
-            <input type="radio" name="mode" value="brute">
-            <span class="mode-title" data-i18n="mode_brute">Bruteforce</span>
-            <span class="mode-desc" data-i18n="mode_brute_desc">Slow. Can lock the router.</span>
+            <input type="radio" name="mode" value="brute" checked>
+            <span class="mode-title" data-i18n="mode_brute">PIN attempt</span>
+            <span class="mode-desc" data-i18n="mode_brute_desc">Try default and MAC-derived PINs with wpa_supplicant.</span>
           </label>
           <label class="mode-card">
             <input type="radio" name="mode" value="pbc">
             <span class="mode-title" data-i18n="mode_pbc">PBC</span>
-            <span class="mode-desc" data-i18n="mode_pbc_desc">Push-button. Rarely useful.</span>
+            <span class="mode-desc" data-i18n="mode_pbc_desc">Press the router's WPS button when prompted.</span>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="mode" value="pixie">
+            <span class="mode-title" data-i18n="mode_pixie">Pixie Dust</span>
+            <span class="mode-desc" data-i18n="mode_pixie_desc">Needs monitor mode and reaver. Not available here.</span>
           </label>
           <label class="mode-card">
             <input type="radio" name="mode" value="auto">
@@ -167,9 +167,9 @@
   </main>
 
   <footer>
-    <span>WifiATK <span id="version">1.0.5</span></span>
+    <span>WifiATK <span id="version">2.0.0</span></span>
     <span data-i18n="footer_local">Local only. No telemetry.</span>
-    <a href="https://github.com/msrofficial/WiFuX" target="_blank" rel="noreferrer">WiFuX engine</a>
+    <a href="https://w1.fi/wpa_supplicant/" target="_blank" rel="noreferrer">wpa_supplicant</a>
   </footer>
 
   <dialog id="terms-dialog">

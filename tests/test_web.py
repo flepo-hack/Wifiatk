@@ -73,7 +73,7 @@ class WebTests(unittest.TestCase):
         status, payload = self.request(
             "/api/attack",
             method="POST",
-            data={"iface": "wlan0", "bssid": "AA:BB:CC:11:22:01", "ssid": "Koti_5G", "mode": "pixie", "confirm": "OWN"},
+            data={"iface": "wlan0", "bssid": "AA:BB:CC:11:22:01", "ssid": "Koti_5G", "mode": "brute", "confirm": "OWN"},
         )
         self.assertEqual(status, 202)
         job_id = payload["job_id"]
@@ -92,7 +92,7 @@ class WebTests(unittest.TestCase):
         status, payload = self.request(
             "/api/attack",
             method="POST",
-            data={"iface": "wlan0", "bssid": "AA:BB:CC:11:22:01", "ssid": "Koti_5G", "mode": "pixie", "confirm": "OWN"},
+            data={"iface": "wlan0", "bssid": "AA:BB:CC:11:22:01", "ssid": "Koti_5G", "mode": "brute", "confirm": "OWN"},
         )
         self.assertEqual(status, 403)
         self.assertEqual(payload.get("code"), "terms_required")
@@ -100,7 +100,7 @@ class WebTests(unittest.TestCase):
         status, payload = self.request(
             "/api/attack",
             method="POST",
-            data={"iface": "wlan0", "bssid": "AA:BB:CC:11:22:01", "ssid": "Koti_5G", "mode": "pixie", "confirm": "OWN"},
+            data={"iface": "wlan0", "bssid": "AA:BB:CC:11:22:01", "ssid": "Koti_5G", "mode": "brute", "confirm": "OWN"},
         )
         self.assertEqual(status, 403)
         self.assertEqual(payload.get("code"), "root_required")

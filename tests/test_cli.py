@@ -65,7 +65,7 @@ class CliTests(unittest.TestCase):
                 "--bssid",
                 "AA:BB:CC:11:22:01",
                 "--mode",
-                "pixie",
+                "brute",
                 "--dry-run",
                 "--yes",
                 "--authorized",
@@ -81,7 +81,7 @@ class CliTests(unittest.TestCase):
                 "--bssid",
                 "AA:BB:CC:11:22:01",
                 "--mode",
-                "pixie",
+                "brute",
                 "--dry-run",
                 "--yes",
                 "--authorized",
@@ -89,6 +89,14 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(code, 0)
         self.assertIn("wlan0", out)
+        self.assertIn("wps_pin", out)
+
+    def test_pixie_dry_run_is_honest(self):
+        code, out = self.run_cli(
+            ["attack", "--bssid", "AA:BB:CC:11:22:01", "--mode", "pixie", "--dry-run", "--yes", "--authorized"]
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("monitor-mode", out)
 
     def test_attack_requires_terms_non_interactive(self):
         code, out = self.run_cli(
@@ -142,6 +150,48 @@ class CliTests(unittest.TestCase):
         payload = json.loads(out[out.index("{") :])
         self.assertIn("checks", payload)
 
+
+    def test_choose_network_filters_non_wps_targets(self):
+        class FakeUI:
+            def __init__(self):
+                self.warnings = []
+
+            def t(self, key):
+                return key
+
+            def ask(self, *args, **kwargs):
+                return "1"
+
+            def err(self, message):
+                raise AssertionError(message)
+
+            def warn(self, message):
+                self.warnings.append(message)
+
+        ui = FakeUI()
+        networks = [
+            SimpleNamespace(ssid="NoWPS", bssid="aa:bb:cc:dd:ee:01", wps=False),
+            SimpleNamespace(ssid="YesWPS", bssid="aa:bb:cc:dd:ee:02", wps=True),
+        ]
+        with mock.patch.object(cli, "print_network_table") as table:
+            chosen = cli.choose_network(ui, networks)
+        self.assertEqual(chosen.ssid, "YesWPS")
+        table.assert_called_once_with(ui, [networks[1]])
+
+    def test_choose_network_reports_no_wps_targets(self):
+        class FakeUI:
+            def __init__(self):
+                self.warnings = []
+
+            def t(self, key):
+                return key
+
+            def warn(self, message):
+                self.warnings.append(message)
+
+        ui = FakeUI()
+        self.assertIsNone(cli.choose_network(ui, [SimpleNamespace(wps=False)]))
+        self.assertIn("scan.no_wps_targets", ui.warnings)
 
 if __name__ == "__main__":
     unittest.main()

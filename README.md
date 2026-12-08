@@ -1,12 +1,12 @@
 # WifiATK
 
 **WPS-auditointi Termuxissa - selkeämmin ja turvallisemmin.**
-A friendlier Termux front-end for the [WiFuX](https://github.com/msrofficial/WiFuX) WPS audit engine.
+A friendly Termux WPS audit console with a native `wpa_supplicant` backend.
 
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Termux%20%2F%20Android-green)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.5-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.0-orange)](CHANGELOG.md)
 
 ![WifiATK dashboard](screenshots/wifiatk-dashboard.png)
 
@@ -17,9 +17,24 @@ A friendlier Termux front-end for the [WiFuX](https://github.com/msrofficial/WiF
 
 ## Suomeksi
 
-WifiATK on Termuxissa toimiva käyttöliittymä WiFuX-moottorille. Se tekee
-WPS-auditoinnista selkeämpää: skannaa verkot, valitse kohde numerolla,
-valitse hyökkäystapa ja aja. Jokainen komento näytetään ennen ajoa.
+WifiATK on Termuxissa toimiva WPS-auditointikonsoli. Se skannaa verkot,
+suodattaa WPS-verkot ja tekee oikeita WPS-yrityksiä `wpa_supplicantin`
+kautta. **WiFuX-moottoria ei enää käytetä.**
+
+### Miksi WifiATK
+
+- **Vain WPS-kohteet**: hyökkäysvalikko piilottaa verkot, joissa ei ole WPS:ää.
+- **Oikea natiivi tausta**: `wpa_cli wps_pin` ja `wpa_cli wps_pbc`.
+- **Ei Python 3.14 -vaatimusta**: Python 3.8+ riittää.
+- **Suomi/englanti** käyttöliittymä ja sisäänrakennettu opas (`wifiatk help`).
+- **Älykäs ympäristön tarkistus** (`wifiatk doctor`): root, `su`, `iw`,
+  `wpa_supplicant`, `wpa_cli`, rfkill ja liittymä.
+- **Paikallinen web-dashboard** (`wifiatk web`): skannaus, kohdevalinta,
+  reaaliaikainen loki ja raportit. Vain localhost, token-suojattu.
+- **Turvaportit**: käyttöehdot, kohdeverkon omistajuuden vahvistus ja
+  `--dry-run`-esikatselu.
+- **Raportit** löytyvät automaattisesti (`wifiatk reports`).
+- **Demo-tila** ilman rootia: `wifiatk scan --demo`, `wifiatk web --demo`.
 
 ### Pika-asennus
 
@@ -27,28 +42,66 @@ valitse hyökkäystapa ja aja. Jokainen komento näytetään ennen ajoa.
 curl -sLo installer.sh https://raw.githubusercontent.com/flepo-hack/Wifiatk/main/installer.sh && bash installer.sh
 ```
 
+Manuaalinen:
+
+```bash
+pkg update && pkg upgrade -y
+pkg install root-repo git python iw wireless-tools wpa-supplicant pixiewps -y
+git clone https://github.com/flepo-hack/Wifiatk
+cd Wifiatk
+bash install.sh
+```
+
 ### Pika-aloitus
 
 ```bash
-wifiatk doctor          # tarkista root, työkalut ja moottori
+wifiatk doctor          # tarkista root, työkalut ja WPS-tausta
+wifiatk doctor --fix    # asenna puuttuvat
 wifiatk                 # interaktiivinen valikko
+wifiatk scan --debug    # tallenna raaka iw/iwlist-tuloste
 wifiatk web --demo      # esikatsele dashboard ilman rootia
 ```
 
-### Tärkeimmät parannukset WiFuXiin verrattuna
+### Hyökkäystavat
 
-- **Ohjattu aloitus**: tarkistus -> skannaus -> kohde -> tila -> vahvistus -> ajo.
-- **Suomi/englanti** käyttöliittymä ja sisäänrakennettu opas (`wifiatk help`).
-- **Älykäs ympäristön tarkistus** (`wifiatk doctor`): root, `su`, `iw`,
-  `wpa_supplicant`, `pixiewps`, rfkill, liittymä ja Python-versio.
-- **Automaattinen Python 3.14 -tunnistus** WiFuX-moottorille.
-- **Paikallinen web-dashboard** (`wifiatk web`): skannaus, kohdevalinta,
-  reaaliaikainen loki ja raportit. Vain localhost, token-suojattu.
-- **Turvaportit**: käyttöehdot, kohdeverkon omistajuuden vahvistus ja
-  `--dry-run`-esikatselu.
-- **Raportit ja istunnot** löytyvät automaattisesti (`wifiatk reports`,
-  `wifiatk sessions`).
-- **Demo-tila** ilman rootia: `wifiatk scan --demo`, `wifiatk web --demo`.
+1. **PIN-yritys (natiivi)** - kokeilee oletus-PINejä ja BSSID-pohjaisia
+   PINejä `wps_pin`-komennolla. Tämä on oikea online-yritys.
+2. **PBC / painonappi** - lähettää `wps_pbc`-komennon. Paina reitittimen
+   WPS-painiketta, kun WifiATK pyytää.
+3. **Pixie Dust** - vaatii monitor-tilan ja `reaver`in. Natiivi tausta ei
+   tue tätä eikä teeskentele sitä. WifiATK kertoo sen suoraan.
+4. **Auto** - kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
+
+WPS-lukitus: jos reititin lukittuu, odota tai käynnistä se uudelleen. Älä
+yritä ohittaa lukkoa.
+
+### Raportit
+
+```bash
+wifiatk reports
+wifiatk reports --cracked
+```
+
+Tulokset tallentuvat:
+
+```text
+~/.local/share/wifiatk/reports/
+  wifiatk-*.json
+  wifiatk-*.html
+  cracked.json
+```
+
+### Vianmääritys
+
+- **Ei WPS-verkkoja**: tarkista, että WPS on päällä reitittimessä. Aja
+  `wifiatk scan --iface wlan0 --debug` ja katso
+  `~/.local/share/wifiatk/logs/scan-*.txt`.
+- **Väärä liittymä**: Android näyttää usein `p2p0`-liittymän. WifiATK
+  valitsee `wlan0`:n, mutta voit pakottaa sen:
+  `wifiatk config --iface wlan0`.
+- **WPS-tausta ei valmis**: `wifiatk doctor --fix` tai
+  `pkg install wpa-supplicant`.
+- **wpa_cli ei löydä socketia**: `wifiatk config --wpa-ctrl /polku/sockets`.
 
 Täysi opas: [`HELP.md`](HELP.md) ja `wifiatk help`.
 
@@ -56,30 +109,33 @@ Täysi opas: [`HELP.md`](HELP.md) ja `wifiatk help`.
 
 ## English
 
-WifiATK is a usability layer around the WiFuX v2.0 engine. It does not
-reimplement WPS attacks. It discovers the vendored engine, builds a safe
-command line, runs it, and presents the results.
+WifiATK is a WPS audit console for Termux. It scans networks, filters
+WPS-enabled targets, and performs real WPS attempts through
+`wpa_supplicant`. It does **not** use the WiFuX engine.
 
 ### Why WifiATK
 
-| WiFuX | WifiATK |
+| WiFuX wrapper | WifiATK native |
 |---|---|
-| Long argument list | Guided menu and plain-language choices |
+| Vendored marshal engine | No vendored engine |
+| Python 3.14 required | Python 3.8+ |
+| All networks selectable | Only WPS networks are selectable |
+| Fake/endless progress | Real `wps_pin` / `wps_pbc` commands |
 | English-only help | Finnish and English UI + built-in guide |
-| Manual environment setup | `wifiatk doctor` checks root, tools, rfkill, interface and Python |
+| Manual setup | `wifiatk doctor` checks root, tools and backend |
 | Terminal only | Optional localhost web dashboard with live output |
 | No authorization prompt | Terms + ownership confirmation before any run |
-| Hard to preview | `--dry-run` prints the exact engine command |
-| Reports scattered | `wifiatk reports` and `wifiatk sessions` find them |
+| Hard to preview | `--dry-run` prints the exact command |
+| Reports scattered | `wifiatk reports` finds them |
 
 ### Requirements
 
 - Android device with **root** (Magisk or KernelSU)
 - **Termux** from F-Droid (not the Play Store build)
 - A Wi-Fi adapter that exposes `wlan0`
-- **Python 3.14** for the vendored WiFuX engine. The WifiATK CLI itself runs
-  on Python 3.8+.
-- Optional: `iw`, `iwlist`, `wpa_supplicant`, `pixiewps`
+- `wpa_supplicant` and `wpa_cli`
+- `iw` or `iwlist` for scanning
+- Optional: `pixiewps` (not used by the native backend)
 
 ### Install
 
@@ -99,173 +155,53 @@ cd Wifiatk
 bash install.sh
 ```
 
-After installation, `wifiatk` works from any directory. The menu and all
-prompts run as your Termux user; WifiATK escalates only the scan or attack
-command. `wifiatk root` is optional and runs the whole session as root.
-
-If Python 3.14 is missing, run `wifiatk doctor --fix`. It upgrades Termux's
-`python` package to 3.14 and points WifiATK at it.
-
 ### Quick start
 
 ```bash
 wifiatk doctor            # environment check
-wifiatk                   # interactive menu (asks root only when needed)
-wifiatk root              # optional: run the whole session as root
-wifiatk root scan         # scan through root
+wifiatk doctor --fix      # install missing pieces
+wifiatk                   # interactive menu
+wifiatk scan --debug      # save raw iw/iwlist output
 wifiatk web --demo        # dashboard preview, no root
 ```
 
+### Attack modes
+
+1. **PIN attempt (native)** - tries default and BSSID-derived PINs with
+   `wps_pin`. This is a real online attempt.
+2. **PBC / push button** - sends `wps_pbc`. Press the router's WPS button
+   when prompted.
+3. **Pixie Dust** - needs monitor mode and `reaver`. The native backend
+   does not support it and does not fake it.
+4. **Auto** - tries default PINs on every WPS network found.
+
+WPS lockout: if the router locks, wait or power-cycle it. Do not bypass it.
+
 ### Commands
 
-| Command | What it does |
-|---|---|
-| `wifiatk` | Interactive menu |
-| `wifiatk root [command]` | Re-run as root through su/sudo |
-| `wifiatk guided` | Guided start: check, scan, pick, attack |
-| `wifiatk scan [--json] [--demo]` | Scan nearby WPS networks |
-| `wifiatk attack --bssid MAC --mode pixie` | Attack one network |
-| `wifiatk auto` | Try every WPS network once |
-| `wifiatk sessions` | List saved bruteforce sessions |
-| `wifiatk resume --bssid MAC` | Resume a session |
-| `wifiatk reports [--cracked] [--open]` | List reports and cracked networks |
-| `wifiatk doctor [--fix]` | Check and safely fix the environment |
-| `wifiatk help [section]` | Built-in guide |
-| `wifiatk web [--demo] [--port N]` | Local web dashboard |
-| `wifiatk config [--show]` | Show or change settings |
-| `wifiatk engine` | Engine path, Python version and probe result |
-| `wifiatk terms [--reset]` | Show or reset terms acceptance |
-| `wifiatk update` | Update from git |
-| `wifiatk version` / `about` | Version and credits |
-
-Attack modes: `pixie` (fast, start here), `brute` (slow, can lock the router),
-`pbc` (push button), `auto` (sweep all WPS networks once).
-
-Useful attack flags:
-
 ```bash
---iface wlan0            # interface
---report                 # HTML report on success
---json-out FILE          # JSON result
---csv-out FILE           # CSV result
---log FILE               # engine log
---check-vuln             # vulnerability check first
---signal-analysis        # signal analysis first
---mac-changer            # change MAC per bruteforce attempt
---force                  # Pixie force
---ignore-locks           # ignore WPS locks
---delay N                # delay between PIN attempts
---lock-delay N           # wait after a WPS lock
---max-attempts N         # PIN attempt limit
---m57-timeout N          # M5/M7 response timeout
---auto-signal DBM        # auto sweep signal floor
---authorized             # confirm ownership (automation)
---yes                    # accept terms (automation)
---dry-run                # print the command, do not run
+wifiatk                 # menu
+wifiatk guided          # guided start
+wifiatk scan            # scan networks
+wifiatk scan --debug    # save raw scan output
+wifiatk attack          # attack one network
+wifiatk auto            # try every WPS network
+wifiatk reports         # list reports
+wifiatk doctor          # environment check
+wifiatk doctor --fix    # install missing pieces
+wifiatk web             # web dashboard
+wifiatk engine          # WPS backend status
+wifiatk config          # settings
+wifiatk update          # update
+wifiatk root            # run as root
 ```
 
-### Guided flow
+### Limitations
 
-`wifiatk` -> `1`:
-
-1. Accept the terms once.
-2. Check root, tools, interface and engine.
-3. Scan nearby networks.
-4. Pick a target by number.
-5. Pick a mode.
-6. Confirm that you own the network.
-7. Run the engine and show the output.
-
-### Web dashboard
-
-```bash
-wifiatk web
-```
-
-The command prints a localhost URL with a random token. The dashboard can
-scan, select a target, run an attack, stream the output and list reports.
-It binds to `127.0.0.1` by default. Exposing it to the LAN requires
-`--host 0.0.0.0 --allow-remote` and is not recommended.
-
-Preview without root:
-
-```bash
-wifiatk web --demo
-```
-
-![WifiATK attack output](screenshots/wifiatk-attack.png)
-
-### How it works
-
-```
-wifiatk CLI / web dashboard
-        |
-        v
-wifiatk/engine.py  ->  vendor/wifux/main.py (WiFuX v2.0)
-        |
-        +--> iw scan parser (system.py)
-        +--> reports/sessions reader (reports.py)
-        +--> environment checks (doctor.py)
-        +--> authorization guard (guard.py)
-```
-
-WifiATK never patches the engine. The engine is vendored in
-[`vendor/wifux/`](vendor/wifux/UPSTREAM.md).
-
-### Python 3.14 and `bad marshal data`
-
-The WiFuX `main.py` is distributed as a marshalled code object. It loads with
-Python 3.14. If `wifiatk engine` reports `bad marshal data`:
-
-```bash
-wifiatk doctor --fix
-# or manually:
-pkg upgrade -y
-pkg install python
-wifiatk doctor
-```
-
-### Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| `Run it as root` | `wifiatk root ...` or `wifiatk doctor --fix` |
-| `no superuser binary detected` | Install Magisk/KernelSU, grant Termux root, then `wifiatk doctor --fix` |
-| `Unable to up interface` | Check `ip link show`, then `wifiatk config --iface wlan1` |
-| `Device or resource busy (-16)` | Toggle WiFi off/on, start the mobile hotspot |
-| `wpa_supplicant failed` | `pkill wpa_supplicant`, retry |
-| No WPS networks | Disable GPS/Location, toggle WiFi, move closer |
-| Router locks | Wait, or use `--lock-delay 120` |
-| `bad marshal data` | Install Python 3.14 (see above) |
-
-Logs: `~/.local/share/wifiatk/logs/`
-
-### Development
-
-```bash
-python3 -m unittest discover -s tests -v
-cd tools && npm install && npx playwright install chromium
-cd tools && node e2e_playwright.mjs
-```
-
-The E2E test starts a demo server, drives the dashboard with Playwright and
-writes screenshots to `screenshots/`.
-
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
-[`docs/TESTING.md`](docs/TESTING.md) and [`docs/PROMPTS.md`](docs/PROMPTS.md).
-
-### Safety and legal
-
-- WifiATK is for authorized WPS auditing only.
-- Do not test neighbours, companies or public networks without permission.
-- Unauthorized access to a network is a crime.
-- WifiATK sends no telemetry. Results stay on your device.
-
-Read [`SECURITY.md`](SECURITY.md) before use.
-
-### Credits
-
-- **WiFuX engine**: MD Sakibur Rahman ([msrofficial](https://github.com/msrofficial/WiFuX)), MIT.
-- **WifiATK wrapper, UI, docs**: WifiATK contributors, MIT.
-
-WifiATK is an independent project and is not an official WiFuX release.
+- The native backend uses `wpa_supplicant`, not monitor mode. Pixie Dust is
+  therefore not available here.
+- PIN attempts can trigger WPS lockout. The app stops on obvious "not
+  supported" errors, but it cannot defeat a lockout.
+- Real hardware testing is required for each device and router. The project
+  includes unit tests and browser E2E tests, not a guarantee that a specific
+  router will accept a PIN or PBC.

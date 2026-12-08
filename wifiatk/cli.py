@@ -14,8 +14,8 @@ from pathlib import Path
 from . import __version__, guard, help_content
 from . import config as cfgmod
 from . import doctor as doctormod
-from . import engine as enginemod
 from . import reports as reportsmod
+from . import wps as wpsmod
 from .i18n import LANGUAGES, detect_lang
 from .system import (
     Network,
@@ -58,7 +58,7 @@ def _add_common(parser, suppress=False):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="wifiatk",
-        description="WifiATK - a friendlier Termux front-end for the WiFuX WPS audit engine.",
+        description="WifiATK - a friendlier Termux WPS audit console.",
     )
     _add_common(parser)
     parser.add_argument("--version", action="version", version="WifiATK {}".format(__version__))
@@ -82,7 +82,7 @@ def build_parser():
     attack.add_argument("--iface", help="Wireless interface")
     attack.add_argument("--bssid", help="Target BSSID")
     attack.add_argument("--ssid", help="Target SSID (for confirmation)")
-    attack.add_argument("--mode", choices=enginemod.MODES, default="pixie", help="Attack mode")
+    attack.add_argument("--mode", choices=wpsmod.MODES, default="brute", help="Attack mode")
     attack.add_argument("--pin", help="Use a specific WPS PIN")
     attack.add_argument("--pin-algo", help="WPS PIN generation algorithm")
     attack.add_argument("--report", action="store_true", help="Generate an HTML report")
@@ -90,7 +90,7 @@ def build_parser():
     attack.add_argument("--detailed-report", action="store_true")
     attack.add_argument("--json-out", help="Append JSON result to this file")
     attack.add_argument("--csv-out", help="Append CSV result to this file")
-    attack.add_argument("--log", help="Engine log file")
+    attack.add_argument("--log", help="Log file")
     attack.add_argument("--check-vuln", action="store_true")
     attack.add_argument("--signal-analysis", action="store_true")
     attack.add_argument("--mac-changer", action="store_true")
@@ -103,7 +103,7 @@ def build_parser():
     attack.add_argument("--max-attempts", type=int, help="Max PIN attempts (0 = unlimited)")
     attack.add_argument("--m57-timeout", type=float, help="M5/M7 response timeout")
     attack.add_argument("--timeout", type=int, help="WPS response timeout")
-    attack.add_argument("--extra", nargs=argparse.REMAINDER, help="Extra engine arguments")
+    attack.add_argument("--extra", nargs=argparse.REMAINDER, help="Extra arguments (advanced)")
     attack.add_argument("--authorized", action="store_true", help="Confirm you own the network")
 
     auto = command("auto", "Automatic sweep of all WPS networks.")
@@ -153,14 +153,13 @@ def build_parser():
     config.add_argument("--show", action="store_true")
     config.add_argument("--lang", choices=list(LANGUAGES))
     config.add_argument("--iface")
-    config.add_argument("--engine")
-    config.add_argument("--python")
+    config.add_argument("--wpa-ctrl", help="wpa_supplicant control socket directory")
     config.add_argument("--reset-terms", action="store_true")
 
     root = sub.add_parser("root", help="Run WifiATK as root through su/sudo.")
     root.add_argument("root_args", nargs=argparse.REMAINDER, help="Command to run as root")
 
-    command("engine", "Show engine status.")
+    command("engine", "Show WPS backend status.")
 
     terms = command("terms", "Show or reset the terms acceptance.")
     terms.add_argument("--reset", action="store_true")
@@ -257,29 +256,31 @@ def print_network_table(ui, networks):
 
 
 def choose_network(ui, networks):
-    if not networks:
+    wps_networks = [network for network in networks if network.wps]
+    if not wps_networks:
+        ui.warn(ui.t("scan.no_wps_targets"))
         return None
-    print_network_table(ui, networks)
+    print_network_table(ui, wps_networks)
     while True:
         raw = ui.ask(ui.t("scan.select"), default="")
         if not raw:
             return None
         if raw.isdigit():
             index = int(raw)
-            if 1 <= index <= len(networks):
-                return networks[index - 1]
+            if 1 <= index <= len(wps_networks):
+                return wps_networks[index - 1]
         ui.err(ui.t("app.invalid"))
 
 
 def choose_mode(ui):
     options = [
-        ("1", ui.t("attack.mode_pixie")),
-        ("2", ui.t("attack.mode_brute")),
-        ("3", ui.t("attack.mode_pbc")),
+        ("1", ui.t("attack.mode_brute")),
+        ("2", ui.t("attack.mode_pbc")),
+        ("3", ui.t("attack.mode_pixie")),
         ("4", ui.t("attack.mode_auto")),
     ]
     key = ui.choose(ui.t("attack.choose_mode"), options, default="1")
-    return {"1": "pixie", "2": "brute", "3": "pbc", "4": "auto"}.get(key or "1", "pixie")
+    return {"1": "brute", "2": "pbc", "3": "pixie", "4": "auto"}.get(key or "1", "brute")
 
 
 def _options_from_args(args):
@@ -332,18 +333,7 @@ def run_attack(ctx, iface, network, mode, options, authorized=False):
         if not _root_ready(ctx):
             return 1
 
-    engine = enginemod.find_engine(ctx.cfg.get("engine_path"), ctx.cfg.get("python_cmd"), probe=True)
-    if not engine.ok and not ctx.dry_run:
-        ctx.ui.err(ctx.ui.t("attack.no_engine"))
-        if engine.error:
-            ctx.ui.hint(engine.error)
-        ctx.ui.hint(ctx.ui.t("engine.override_hint"))
-        return 1
-    if not engine.python:
-        engine.python = "python3"
-
-    args = enginemod.build_args(mode, iface, network.bssid if network else None, options)
-    display = enginemod.shell_command(engine, args)
+    display = wpsmod.dry_run_command(iface, network.bssid, mode, options)
     ctx.ui.title(ctx.ui.t("attack.title"))
     ctx.ui.kv(ctx.ui.t("attack.command"), display)
     if ctx.dry_run:
@@ -351,32 +341,29 @@ def run_attack(ctx, iface, network, mode, options, authorized=False):
         return 0
 
     if ctx.demo:
-        ctx.ui.info("DEMO: engine not executed.")
-        for line in enginemod.demo_attack_lines(network, mode):
+        ctx.ui.info("DEMO: native backend, no radio commands.")
+        for line in wpsmod.demo_lines(network, mode):
             ctx.ui.write(line)
         return 0
 
     ctx.ui.info(ctx.ui.t("attack.running"))
-    code, log_path, _display = enginemod.run_engine(
-        engine,
-        args,
-        log_path=options.get("log_file"),
-        use_root=True,
-        dry_run=False,
-    )
-    if code == 0:
-        ctx.ui.ok(ctx.ui.t("attack.finished", code=code))
-    elif code == 130:
-        ctx.ui.warn(ctx.ui.t("attack.interrupted"))
-    else:
-        ctx.ui.err(ctx.ui.t("attack.failed"))
-        ctx.ui.hint(ctx.ui.t("attack.finished", code=code))
-        if not is_root():
-            ctx.ui.hint(ctx.ui.t("attack.root_hint"))
-    if log_path:
-        ctx.ui.info(ctx.ui.t("attack.log_saved", path=log_path))
-    ctx.ui.hint(ctx.ui.t("attack.report_hint"))
-    return code
+    result = wpsmod.run_attack(iface, network, mode, options, on_line=ctx.ui.write)
+    if result.ok:
+        ctx.ui.ok(ctx.ui.t("attack.success"))
+        if result.pin:
+            ctx.ui.kv(ctx.ui.t("attack.pin"), result.pin)
+        if result.psk:
+            ctx.ui.kv(ctx.ui.t("attack.psk"), result.psk)
+        if result.report:
+            ctx.ui.info(ctx.ui.t("attack.report_saved", path=result.report))
+        ctx.ui.hint(ctx.ui.t("attack.report_hint"))
+        return 0
+    ctx.ui.err(ctx.ui.t("attack.failed"))
+    if result.error:
+        ctx.ui.hint(result.error)
+    if mode == "pixie":
+        ctx.ui.hint(ctx.ui.t("attack.pixie_hint"))
+    return 1
 
 
 def _scan_or_demo(ctx, iface, timeout=25):
@@ -459,17 +446,24 @@ def cmd_auto(ctx, args):
     if not iface:
         ctx.ui.err(ctx.ui.t("scan.iface_missing"))
         return 1
-    network = Network(bssid="", ssid="(all WPS networks)")
+    scanned = _scan_or_demo(ctx, iface)
+    if scanned is None:
+        return 1
+    networks = [network for network in scanned.networks if network.wps]
+    if not networks:
+        ctx.ui.warn(ctx.ui.t("scan.no_wps_targets"))
+        return 0
     options = {
-        "auto_signal": args.signal,
-        "auto_timeout": args.auto_timeout,
-        "auto_pin_timeout": args.auto_pin_timeout,
-        "auto_reset": args.auto_reset,
+        "max_attempts": args.auto_pin_timeout or 10,
         "html_report": args.report,
         "log_file": args.log,
-        "extra": args.extra or [],
+        "delay": 2,
     }
-    return run_attack(ctx, iface, network, "auto", options, authorized=args.authorized)
+    for network in networks:
+        ctx.ui.info("{} ({})".format(network.ssid or "(hidden)", network.bssid))
+        if run_attack(ctx, iface, network, "brute", options, authorized=args.authorized) == 0:
+            return 0
+    return 1
 
 
 def cmd_sessions(ctx, args):
@@ -499,38 +493,8 @@ def cmd_sessions(ctx, args):
 
 
 def cmd_resume(ctx, args):
-    iface = resolve_iface(ctx, args.iface)
-    if not iface:
-        ctx.ui.err(ctx.ui.t("scan.iface_missing"))
-        return 1
-    bssid = normalize_bssid(args.bssid)
-    if not bssid:
-        ctx.ui.err(ctx.ui.t("app.invalid"))
-        return 1
-    if not ctx.dry_run:
-        if not guard.ensure_terms(ctx.cfg, ctx.ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive):
-            return 1
-        if not guard.confirm_ownership(
-            "", ctx.ui, assume_yes=ctx.assume_yes, authorized=args.authorized, interactive=ctx.interactive
-        ):
-            return 1
-        if not _root_ready(ctx):
-            return 1
-    engine = enginemod.find_engine(ctx.cfg.get("engine_path"), ctx.cfg.get("python_cmd"), probe=True)
-    if not engine.ok and not ctx.dry_run:
-        ctx.ui.err(ctx.ui.t("attack.no_engine"))
-        return 1
-    extra = ["--resume-session", bssid, "--dts", "--handle-rfkill"]
-    display = enginemod.shell_command(engine, ["-i", iface] + extra)
-    ctx.ui.kv(ctx.ui.t("attack.command"), display)
-    if ctx.dry_run:
-        ctx.ui.warn(ctx.ui.t("guard.dry_run"))
-        return 0
-    code, log_path, _ = enginemod.run_engine(engine, ["-i", iface] + extra, log_path=args.log)
-    ctx.ui.ok(ctx.ui.t("attack.finished", code=code)) if code == 0 else ctx.ui.err(ctx.ui.t("attack.failed"))
-    if log_path:
-        ctx.ui.info(ctx.ui.t("attack.log_saved", path=log_path))
-    return code
+    ctx.ui.err(ctx.ui.t("attack.resume_unsupported"))
+    return 1
 
 
 def cmd_reports(ctx, args):
@@ -584,7 +548,9 @@ def cmd_doctor(ctx, args):
     result = doctormod.run_checks(ctx.cfg, demo=ctx.demo)
     checks = result["checks"]
     if args.json:
-        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+        payload = dict(result)
+        payload["checks"] = [check.as_dict() for check in checks]
+        print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
     else:
         doctormod.print_report(ctx.ui, checks, lang=ctx.lang)
     if args.fix:
@@ -639,8 +605,7 @@ def cmd_config(ctx, args):
     changed = False
     lang = getattr(args, "lang", None)
     iface = getattr(args, "iface", None)
-    engine_path = getattr(args, "engine", None)
-    python_cmd = getattr(args, "python", None)
+    wpa_ctrl = getattr(args, "wpa_ctrl", None)
     reset_terms = getattr(args, "reset_terms", False)
     show = getattr(args, "show", False)
     if lang:
@@ -649,11 +614,8 @@ def cmd_config(ctx, args):
     if iface:
         ctx.cfg["iface"] = iface
         changed = True
-    if engine_path:
-        ctx.cfg["engine_path"] = engine_path
-        changed = True
-    if python_cmd:
-        ctx.cfg["python_cmd"] = python_cmd
+    if wpa_ctrl:
+        ctx.cfg["wpa_ctrl"] = wpa_ctrl
         changed = True
     if reset_terms:
         cfgmod.reset_terms(ctx.cfg)
@@ -665,29 +627,27 @@ def cmd_config(ctx, args):
         ctx.ui.title(ctx.ui.t("settings.title"))
         ctx.ui.kv("lang", ctx.cfg.get("lang"))
         ctx.ui.kv("iface", ctx.cfg.get("iface") or "(auto)")
-        ctx.ui.kv("engine", ctx.cfg.get("engine_path") or "(auto)")
-        ctx.ui.kv("python", ctx.cfg.get("python_cmd") or "(auto)")
+        ctx.ui.kv("wpa_ctrl", ctx.cfg.get("wpa_ctrl") or "(auto)")
         ctx.ui.kv("terms", "accepted" if ctx.cfg.get("accepted_terms") else "not accepted")
         ctx.ui.hint(ctx.ui.t("settings.config_path", path=cfgmod.config_path()))
     return 0
 
 
 def cmd_engine(ctx, args):
-    info = enginemod.find_engine(ctx.cfg.get("engine_path"), ctx.cfg.get("python_cmd"), probe=True)
+    iface = resolve_iface(ctx)
+    state, detail = wpsmod.backend_state(iface)
     ctx.ui.title(ctx.ui.t("engine.title"))
-    if not info.dir:
-        ctx.ui.err(ctx.ui.t("engine.not_found"))
-        ctx.ui.hint(ctx.ui.t("engine.override_hint"))
-        return 1
-    ctx.ui.kv(ctx.ui.t("engine.path"), info.dir)
-    ctx.ui.kv(ctx.ui.t("engine.python"), info.python)
-    ctx.ui.kv(ctx.ui.t("engine.python_version"), info.python_version or "?")
-    ctx.ui.kv(ctx.ui.t("engine.version"), info.version or "?")
-    if info.ok:
+    ctx.ui.kv(ctx.ui.t("engine.path"), detail)
+    ctx.ui.kv(ctx.ui.t("app.interface"), iface)
+    supported = wpsmod.wps_cli_support()
+    ctx.ui.kv(ctx.ui.t("engine.version"), ", ".join(supported) if supported else "wpa_supplicant / wpa_cli")
+    if state == "ok":
         ctx.ui.ok(ctx.ui.t("engine.probe_ok"))
         return 0
-    ctx.ui.err(ctx.ui.t("engine.probe_fail", error=info.error or "?"))
-    ctx.ui.hint(ctx.ui.t("doctor.python_bad"))
+    if state == "warn":
+        ctx.ui.warn(ctx.ui.t("engine.probe_fail", error=detail))
+        return 0
+    ctx.ui.err(ctx.ui.t("engine.probe_fail", error=detail))
     return 1
 
 
@@ -1031,11 +991,7 @@ def settings_flow(ctx):
             cfgmod.save_config(ctx.cfg)
             ctx.ui.ok(ctx.ui.t("settings.saved"))
     elif key == "3":
-        path = ctx.ui.ask(ctx.ui.t("engine.path"), default=ctx.cfg.get("engine_path") or "")
-        if path:
-            ctx.cfg["engine_path"] = path
-            cfgmod.save_config(ctx.cfg)
-            ctx.ui.ok(ctx.ui.t("settings.saved"))
+        cmd_engine(ctx, argparse.Namespace())
     elif key == "4":
         cmd_config(ctx, argparse.Namespace(show=True))
     ctx.ui.pause()

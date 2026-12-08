@@ -1,9 +1,9 @@
-"""WifiATK - a friendlier Termux front-end for the WiFuX WPS audit engine."""
+"""WifiATK - a friendly Termux WPS audit console."""
 
-__version__ = "1.0.5"
+__version__ = "2.0.0"
 __author__ = "WifiATK contributors"
 __license__ = "MIT"
 
 APP_NAME = "wifiatk"
 APP_TITLE = "WifiATK"
-UPSTREAM_NAME = "WiFuX"
+UPSTREAM_NAME = "wpa_supplicant"

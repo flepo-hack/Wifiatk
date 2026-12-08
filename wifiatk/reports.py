@@ -1,26 +1,13 @@
-"""Locate and read WiFuX sessions and reports."""
+"""Locate and read WifiATK reports."""
 
 import csv
 import json
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 from . import config as cfgmod
 from .system import human_size, human_time
-
-
-def wifux_home():
-    return Path.home() / ".WiFuX"
-
-
-def wifux_reports_dir():
-    return wifux_home() / "reports"
-
-
-def wifux_sessions_dir():
-    return wifux_home() / "sessions"
 
 
 def _file_info(path, kind):
@@ -41,7 +28,7 @@ def _file_info(path, kind):
 
 def list_reports():
     items = []
-    for directory in (wifux_reports_dir(), cfgmod.reports_dir()):
+    for directory in (cfgmod.reports_dir(),):
         if not directory.is_dir():
             continue
         try:
@@ -58,36 +45,7 @@ def list_reports():
 
 
 def list_sessions():
-    items = []
-    directory = wifux_sessions_dir()
-    if not directory.is_dir():
-        return items
-    try:
-        entries = sorted(directory.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
-    except OSError:
-        return items
-    for path in entries:
-        if not path.is_file():
-            continue
-        info = _file_info(path, "session") or {}
-        data = {}
-        if path.suffix == ".json":
-            try:
-                with path.open("r", encoding="utf-8") as handle:
-                    loaded = json.load(handle)
-                if isinstance(loaded, dict):
-                    data = loaded
-            except (OSError, ValueError):
-                data = {}
-        info.update(
-            {
-                "bssid": data.get("bssid") or data.get("BSSID") or path.stem.replace(".session", ""),
-                "attempts": data.get("attempts") or data.get("attempt") or data.get("total_attempts") or "?",
-                "updated": human_time(data.get("updated") or data.get("timestamp") or info.get("mtime")),
-            }
-        )
-        items.append(info)
-    return items
+    return []
 
 
 def _normalise_entry(entry):
@@ -106,10 +64,7 @@ def _normalise_entry(entry):
 
 def load_cracked():
     entries = []
-    candidates = [
-        wifux_reports_dir() / "stored_latest.json",
-        wifux_home() / "stored_latest.json",
-    ]
+    candidates = [cfgmod.reports_dir() / "cracked.json"]
     for latest in candidates:
         try:
             with latest.open("r", encoding="utf-8") as handle:
@@ -125,7 +80,7 @@ def load_cracked():
                     entries.append(normalised)
         if entries:
             return entries
-    csv_path = wifux_reports_dir() / "stored.csv"
+    csv_path = cfgmod.reports_dir() / "stored.csv"
     try:
         with csv_path.open("r", encoding="utf-8", newline="") as handle:
             sample = handle.read(2048)

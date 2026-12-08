@@ -2,6 +2,19 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.0.0 - 2026-12-07
+
+### Changed
+
+- Removed the vendored WiFuX engine and the Python 3.14 requirement.
+- Added a native `wpa_supplicant` backend: real `wps_pin` and `wps_pbc`.
+- The attack menu now lists only WPS-enabled networks.
+- Pixie Dust now reports that it needs monitor mode and reaver instead of
+  running an endless fake loop.
+- Reports and `cracked.json` are written by WifiATK itself.
+- Doctor checks `wpa_cli`, `wpa_supplicant` and the control socket.
+- 55 unit tests.
+
 ## v1.0.5 - 2026-12-07
 
 ### Fixed

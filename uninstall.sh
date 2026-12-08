@@ -25,10 +25,10 @@ rm -rf "$SHARE_DIR" && ok "Removed $SHARE_DIR"
 if [ "${1:-}" = "--purge" ]; then
   rm -rf "$HOME/.config/wifiatk" "$HOME/.local/share/wifiatk" "$HOME/.cache/wifiatk"
   ok "Removed local config, logs and cache."
-  warn "WiFuX results in $HOME/.WiFuX were kept. Remove them manually if you want."
+  warn "Reports in $HOME/.local/share/wifiatk were kept. Remove them manually if you want."
 else
   warn "Config and logs were kept. Use --purge to remove them."
-  warn "WiFuX results in $HOME/.WiFuX were not touched."
+  warn "Reports in $HOME/.local/share/wifiatk were not touched."
 fi
 
 printf "\nThe source directory was not removed. Delete it manually if needed.\n"

@@ -9,8 +9,8 @@ const I18N = {
     refresh: "Refresh",
     root: "Root",
     interface: "Interface",
-    engine: "Engine",
-    python: "Python",
+    engine: "WPS backend",
+    python: "Socket",
     terms: "Terms",
     choose_iface: "Wireless interface",
     target_title: "Target",
@@ -18,13 +18,13 @@ const I18N = {
     target_empty: "Pick a network from the scan table.",
     mode: "Attack mode",
     mode_pixie: "Pixie Dust",
-    mode_pixie_desc: "Fast. Try this first.",
-    mode_brute: "Bruteforce",
-    mode_brute_desc: "Slow. Can lock the router.",
+    mode_pixie_desc: "Needs monitor mode and reaver. Not available here.",
+    mode_brute: "PIN attempt",
+    mode_brute_desc: "Try default and MAC-derived PINs with wpa_supplicant.",
     mode_pbc: "PBC",
-    mode_pbc_desc: "Push-button. Rarely useful.",
+    mode_pbc_desc: "Press the router's WPS button when prompted.",
     mode_auto: "Auto sweep",
-    mode_auto_desc: "Try every WPS network once.",
+    mode_auto_desc: "Try default PINs on every WPS network.",
     opt_report: "HTML report",
     opt_check: "Check vulnerability",
     opt_signal: "Signal analysis",
@@ -34,7 +34,7 @@ const I18N = {
     confirm_label: "Confirm authorization: type the SSID or OWN",
     preview: "Preview command",
     run: "Run attack",
-    run_note: "The engine runs locally. Stop it with Ctrl+C in the terminal.",
+    run_note: "The WPS backend runs locally. Stop it with Ctrl+C in the terminal.",
     scan_title: "Nearby networks",
     wps_only: "WPS only",
     scan: "Scan",
@@ -107,7 +107,7 @@ const I18N = {
     job_done: "done",
     job_error: "error",
     console_ready: "WifiATK ready.",
-    wps_none: "This network has no WPS. The engine may fail.",
+    wps_none: "This network has no WPS. Choose a WPS target.",
     wps_locked: "WPS is locked. Wait or use the lock delay.",
     open: "open",
     locked: "locked",
@@ -115,7 +115,7 @@ const I18N = {
     no: "no",
     target_auto: "All WPS networks",
     select_wps: "Show only WPS networks",
-    no_engine: "WiFuX engine not available. Run: wifiatk doctor",
+    no_engine: "WPS backend not available. Run: wifiatk doctor --fix",
     copied_command: "Command copied.",
     saved: "Saved.",
     no_token: "Missing session token. Reopen the URL printed by wifiatk web.",
@@ -128,8 +128,8 @@ const I18N = {
     refresh: "Päivitä",
     root: "Root",
     interface: "Liittymä",
-    engine: "Moottori",
-    python: "Python",
+    engine: "WPS-tausta",
+    python: "Socket",
     terms: "Ehdot",
     choose_iface: "Verkkoliittymä",
     target_title: "Kohde",
@@ -137,13 +137,13 @@ const I18N = {
     target_empty: "Valitse verkko skannaustaulukosta.",
     mode: "Hyökkäystapa",
     mode_pixie: "Pixie Dust",
-    mode_pixie_desc: "Nopea. Kokeile ensin.",
-    mode_brute: "Bruteforce",
-    mode_brute_desc: "Hidas. Voi lukita reitittimen.",
+    mode_pixie_desc: "Vaatii monitor-tilan ja reaverin. Ei käytettävissä.",
+    mode_brute: "PIN-yritys",
+    mode_brute_desc: "Kokeile oletus- ja MAC-pohjaisia PINejä wpa_supplicantilla.",
     mode_pbc: "PBC",
-    mode_pbc_desc: "Painonappi. Harvoin hyödyllinen.",
+    mode_pbc_desc: "Paina reitittimen WPS-painiketta, kun pyydetään.",
     mode_auto: "Auto-kiertue",
-    mode_auto_desc: "Käy kaikki WPS-verkot kerran.",
+    mode_auto_desc: "Kokeile oletus-PINejä kaikkiin WPS-verkkoihin.",
     opt_report: "HTML-raportti",
     opt_check: "Tarkista haavoittuvuus",
     opt_signal: "Signaalianalyysi",
@@ -153,7 +153,7 @@ const I18N = {
     confirm_label: "Vahvista lupa: kirjoita SSID tai OWN",
     preview: "Esikatsele komento",
     run: "Aja hyökkäys",
-    run_note: "Moottori ajetaan paikallisesti. Pysäytä se terminaalissa Ctrl+C:llä.",
+    run_note: "WPS-tausta ajetaan paikallisesti. Pysäytä se terminaalissa Ctrl+C:llä.",
     scan_title: "Lähellä olevat verkot",
     wps_only: "Vain WPS",
     scan: "Skannaa",
@@ -226,7 +226,7 @@ const I18N = {
     job_done: "valmis",
     job_error: "virhe",
     console_ready: "WifiATK valmis.",
-    wps_none: "Verkossa ei ole WPS:ää. Moottori voi epäonnistua.",
+    wps_none: "Verkossa ei ole WPS:ää. Valitse WPS-kohde.",
     wps_locked: "WPS on lukittu. Odota tai käytä lock delay -asetusta.",
     open: "auki",
     locked: "lukittu",
@@ -234,7 +234,7 @@ const I18N = {
     no: "ei",
     target_auto: "Kaikki WPS-verkot",
     select_wps: "Näytä vain WPS-verkot",
-    no_engine: "WiFuX-moottori ei ole käytettävissä. Aja: wifiatk doctor",
+    no_engine: "WPS-tausta ei ole käytettävissä. Aja: wifiatk doctor --fix",
     copied_command: "Komento kopioitu.",
     saved: "Tallennettu.",
     no_token: "Istuntotoken puuttuu. Avaa uudelleen wifiatk web -komennon tulostama osoite.",
@@ -380,11 +380,11 @@ function renderStatus() {
 
   const engine = $("kv-engine");
   const engineOk = data.engine && data.engine.ok;
-  engine.textContent = engineOk ? "v" + (data.engine.version || "?") : t("engine_missing");
+  engine.textContent = engineOk ? (data.engine.version || "ready") : t("engine_missing");
   engine.className = engineOk ? "ok" : "fail";
 
   const python = $("kv-python");
-  python.textContent = (data.engine && data.engine.python_version) || "?";
+  python.textContent = (data.engine && data.engine.dir) || "?";
   python.className = engineOk ? "ok" : "warn";
 
   const terms = $("kv-terms");
@@ -485,11 +485,14 @@ function renderScan() {
 }
 
 function selectTarget(net) {
+  if (!net.wps) {
+    showToast(t("wps_none"), "error");
+    return;
+  }
   state.selected = net;
   renderTarget();
   renderScan();
-  if (!net.wps) showToast(t("wps_none"), "error");
-  else if (net.wps_locked === true) showToast(t("wps_locked"), "error");
+  if (net.wps_locked === true) showToast(t("wps_locked"), "error");
 }
 
 function renderTarget() {
@@ -606,7 +609,7 @@ async function runAttack(dryRun) {
     return;
   }
   const modeNode = document.querySelector('input[name="mode"]:checked');
-  const mode = modeNode ? modeNode.value : "pixie";
+  const mode = modeNode ? modeNode.value : "brute";
   const net = state.selected;
   if (mode !== "auto" && !net) {
     showToast(t("no_target"), "error");

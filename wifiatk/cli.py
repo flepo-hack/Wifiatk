@@ -845,12 +845,17 @@ def scan_flow(ctx):
         ctx.ui.pause()
         return 1
     if result.networks:
+        wps_count = sum(1 for net in result.networks if net.wps)
+        ctx.ui.info("Scan source: {} | WPS: {}/{}".format(result.source or "?", wps_count, len(result.networks)))
         print_network_table(ctx.ui, result.networks)
-        if ctx.ui.confirm(ctx.ui.t("menu.attack") + "?", default=False):
+        if wps_count and ctx.ui.confirm(ctx.ui.t("menu.attack") + "?", default=False):
             network = choose_network(ctx.ui, result.networks)
             if network:
                 mode = choose_mode(ctx.ui)
                 run_attack(ctx, iface, network, mode, _ask_options(ctx))
+        elif not wps_count:
+            ctx.ui.warn(ctx.ui.t("scan.no_wps", count=len(result.networks)))
+            ctx.ui.hint("Run: wifiatk scan --debug")
     else:
         ctx.ui.warn(ctx.ui.t("scan.empty"))
     ctx.ui.pause()

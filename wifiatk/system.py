@@ -9,6 +9,13 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+WPA_CTRL_DIRS = (
+    "/data/misc/wifi/sockets",
+    "/data/vendor/wifi/wpa/sockets",
+    "/data/vendor/wifi/sockets",
+    "/data/data/com.termux/files/usr/var/run/wpa_supplicant",
+)
+
 SU_PATHS = (
     "/system/bin/su",
     "/debug_ramdisk/su",
@@ -217,6 +224,13 @@ def list_wireless_interfaces():
         result = run([iw, "dev"], timeout=5)
         for match in re.finditer(r"Interface\s+(\S+)", result.stdout or ""):
             names.add(match.group(1))
+    ip = which("ip")
+    if ip:
+        result = run([ip, "-o", "link", "show"], timeout=5)
+        for match in re.finditer(r"^\d+:\s+([^:@]+)", result.stdout or "", re.M):
+            name = match.group(1).strip()
+            if name.startswith(("wlan", "swlan")):
+                names.add(name)
     # Termux exposes wlan0 even when directory listing is restricted.
     for candidate in ("wlan0",):
         try:
@@ -435,25 +449,95 @@ def parse_iwlist_scan(text):
     return networks
 
 
+def parse_wpa_cli_scan_results(text):
+    """Return ``{bssid: True}`` for rows whose flags contain ``[WPS]``."""
+    found = {}
+    for line in (text or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) < 4:
+            continue
+        bssid = parts[0].strip().lower()
+        if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", bssid):
+            continue
+        if "[WPS]" in parts[3]:
+            found[bssid] = True
+    return found
+
+
+def merge_scan_networks(groups):
+    """Merge scan sources by BSSID; one source may expose WPS while another does not."""
+    merged = {}
+    for group in groups:
+        for net in group:
+            key = net.bssid
+            if key not in merged:
+                merged[key] = net
+                continue
+            old = merged[key]
+            for attr in (
+                "ssid",
+                "freq",
+                "channel",
+                "signal",
+                "model",
+                "device_name",
+                "manufacturer",
+                "band",
+                "wps_version",
+            ):
+                if not getattr(old, attr) and getattr(net, attr):
+                    setattr(old, attr, getattr(net, attr))
+            if (not old.security or old.security == "Open") and net.security and net.security != "Open":
+                old.security = net.security
+            old.wps = old.wps or net.wps
+            if net.wps_locked is not None:
+                old.wps_locked = net.wps_locked
+    return list(merged.values())
+
+
 def scan_networks(iface, timeout=25):
-    """Run an ``iw`` scan (falling back to ``iwlist``) as root."""
+    """Run ``iw`` and ``iwlist`` as root and merge their WPS details."""
     if not iface:
         return ScanResult(error="no-interface")
     iw = which("iw")
     iwlist = which("iwlist")
+    groups = []
+    raws = []
+    sources = []
     errors = []
     if iw:
         result = run_root([iw, "dev", iface, "scan"], timeout=timeout)
         if result.ok and "BSS " in (result.stdout or ""):
-            return ScanResult(parse_iw_scan(result.stdout), source="iw", raw=result.stdout)
-        errors.append(result.stderr.strip() or result.error or "iw failed")
+            groups.append(parse_iw_scan(result.stdout))
+            raws.append("### iw\n" + result.stdout)
+            sources.append("iw")
+        else:
+            errors.append(result.stderr.strip() or result.error or "iw failed")
     if iwlist:
         result = run_root([iwlist, iface, "scan"], timeout=timeout)
         if result.ok and "Cell " in (result.stdout or ""):
-            return ScanResult(parse_iwlist_scan(result.stdout), source="iwlist", raw=result.stdout)
-        errors.append(result.stderr.strip() or result.error or "iwlist failed")
+            groups.append(parse_iwlist_scan(result.stdout))
+            raws.append("### iwlist\n" + result.stdout)
+            sources.append("iwlist")
+        else:
+            errors.append(result.stderr.strip() or result.error or "iwlist failed")
     if not iw and not iwlist:
         errors.append("iw/iwlist not installed")
+    networks = merge_scan_networks(groups)
+    if networks:
+        wpa = which("wpa_cli")
+        if wpa:
+            for ctrl in WPA_CTRL_DIRS:
+                result = run_root([wpa, "-p", ctrl, "-i", iface, "scan_results"], timeout=10)
+                if result.ok and "bssid / frequency" in (result.stdout or ""):
+                    wps_flags = parse_wpa_cli_scan_results(result.stdout)
+                    if wps_flags:
+                        for net in networks:
+                            net.wps = net.wps or wps_flags.get(net.bssid, False)
+                        raws.append("### wpa_cli\n" + result.stdout)
+                        sources.append("wpa_cli")
+                    break
+        return ScanResult(networks, source="+".join(sources), raw="\n".join(raws))
     return ScanResult(error="; ".join(e for e in errors if e))
 
 

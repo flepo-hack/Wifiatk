@@ -3,6 +3,7 @@ from unittest import mock
 
 from wifiatk import system
 from wifiatk.system import (
+    CommandResult,
     Network,
     choose_interface,
     demo_networks,
@@ -12,6 +13,7 @@ from wifiatk.system import (
     normalize_bssid,
     parse_iw_scan,
     parse_iwlist_scan,
+    parse_wpa_cli_scan_results,
     preferred_interface,
 )
 
@@ -110,6 +112,36 @@ class ScanParserTests(unittest.TestCase):
             "pathlib.Path.iterdir", side_effect=PermissionError
         ), mock.patch("pathlib.Path.exists", side_effect=PermissionError):
             self.assertEqual(system.list_wireless_interfaces(), [])
+
+    def test_parse_wpa_cli_wps_flags(self):
+        sample = (
+            "bssid / frequency / signal level / flags / ssid\n"
+            "aa:bb:cc:dd:ee:01\t2412\t-40\t[WPS][ESS]\tTest\n"
+            "aa:bb:cc:dd:ee:02\t2437\t-60\t[ESS]\tOther\n"
+        )
+        self.assertEqual(parse_wpa_cli_scan_results(sample), {"aa:bb:cc:dd:ee:01": True})
+
+    def test_scan_merges_wps_from_iwlist(self):
+        iw_out = "BSS aa:bb:cc:dd:ee:01(on wlan0)\n\tfreq: 2412\n\tSSID: Test\n\tsignal: -50\n"
+        iwlist_out = (
+            "wlan0     Scan completed :\n"
+            "          Cell 01 - Address: AA:BB:CC:DD:EE:01\n"
+            "                    Channel:1\n"
+            '                    ESSID:"Test"\n'
+            "                    WPS: Version: 1.0\n"
+        )
+        with mock.patch(
+            "wifiatk.system.which",
+            side_effect=lambda name: "/usr/bin/" + name if name in ("iw", "iwlist") else None,
+        ), mock.patch(
+            "wifiatk.system.run_root",
+            side_effect=[CommandResult([], 0, stdout=iw_out), CommandResult([], 0, stdout=iwlist_out)],
+        ):
+            result = system.scan_networks("wlan0")
+        self.assertEqual(result.source, "iw+iwlist")
+        self.assertEqual(len(result.networks), 1)
+        self.assertTrue(result.networks[0].wps)
+        self.assertEqual(result.networks[0].ssid, "Test")
 
     def test_preferred_interface_skips_p2p(self):
         self.assertEqual(preferred_interface(["p2p0", "wlan0"]), "wlan0")

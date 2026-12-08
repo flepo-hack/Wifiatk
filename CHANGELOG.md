@@ -2,6 +2,22 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.0.3 - 2026-12-07
+
+### Fixed
+
+- WPS detection now merges `iw`, `iwlist` and `wpa_cli scan_results`.
+  Some Android drivers hide the WPS information element from `iw` while
+  `iwlist` or `wpa_cli` still exposes it.
+- The scan screen prints the source and WPS count, and does not ask to
+  attack when there are no WPS targets.
+- Doctor finds `wlan0` through `ip -o link show` when sysfs listing is
+  restricted.
+
+### Tests
+
+- 60 unit tests.
+
 ## v2.0.2 - 2026-12-07
 
 ### Fixed

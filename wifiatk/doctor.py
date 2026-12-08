@@ -9,6 +9,7 @@ from .system import (
     is_root,
     is_termux,
     list_wireless_interfaces,
+    preferred_interface,
     rfkill_blocked,
     run,
     su_binary,
@@ -126,14 +127,14 @@ def run_checks(config=None, demo=False):
         interfaces = list_wireless_interfaces()
     except OSError:
         interfaces = []
-    selected = cfg.get("iface") or (interfaces[0] if interfaces else "")
+    selected = cfg.get("iface") or preferred_interface(interfaces)
     checks.append(
         Check(
             "iface",
             "Wireless interface",
             "ok" if interfaces else "fail",
             ", ".join(interfaces) if interfaces else "No wireless interface found",
-            "" if interfaces else "Turn WiFi on and check: iw dev",
+            "" if interfaces else "Turn WiFi on and check: iw dev. If it still fails, run: wifiatk root doctor",
         )
     )
     if selected:

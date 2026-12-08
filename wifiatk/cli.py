@@ -23,6 +23,7 @@ from .system import (
     is_root,
     list_wireless_interfaces,
     normalize_bssid,
+    preferred_interface,
     scan_networks,
     su_binary,
     sudo_available,
@@ -75,6 +76,7 @@ def build_parser():
     scan.add_argument("--iface", help="Wireless interface (default: auto)")
     scan.add_argument("--json", action="store_true", help="Print JSON")
     scan.add_argument("--timeout", type=int, default=25, help="Scan timeout in seconds")
+    scan.add_argument("--debug", action="store_true", help="Save raw scan output for diagnosis")
 
     attack = command("attack", "Attack one network.")
     attack.add_argument("--iface", help="Wireless interface")
@@ -204,11 +206,8 @@ def resolve_iface(ctx, requested=None):
         return requested
     if ctx.cfg.get("iface"):
         return ctx.cfg["iface"]
-    interfaces = list_wireless_interfaces()
-    if interfaces:
-        return interfaces[0]
     # Android always exposes wlan0 even when sysfs/iw discovery is restricted.
-    return "wlan0"
+    return preferred_interface(list_wireless_interfaces()) or "wlan0"
 
 
 def _iface_label(net):
@@ -411,16 +410,27 @@ def cmd_scan(ctx, args):
         if not is_root():
             ctx.ui.hint(ctx.ui.t("scan.root_required"))
         return 1
+    if getattr(args, "debug", False) and result.raw:
+        cfgmod.ensure_dirs()
+        path = cfgmod.log_dir() / "scan-{}.txt".format(time.strftime("%Y%m%d-%H%M%S"))
+        path.write_text(result.raw, encoding="utf-8", errors="replace")
+        ctx.ui.info(ctx.ui.t("scan.debug_saved", path=path))
     if getattr(args, "json", False):
         print(json.dumps(result.as_dict(), indent=2, ensure_ascii=False))
         return 0
     if not result.networks:
-        ctx.ui.warn(ctx.ui.t("scan.empty"))
+        ctx.ui.warn(ctx.ui.t("scan.no_networks"))
+        if iface.startswith("p2p"):
+            ctx.ui.hint(ctx.ui.t("scan.p2p_hint"))
         return 0
     wps_count = sum(1 for net in result.networks if net.wps)
     ctx.ui.title(ctx.ui.t("scan.title"))
     ctx.ui.info(ctx.ui.t("scan.found", count=len(result.networks), wps=wps_count))
     print_network_table(ctx.ui, result.networks)
+    if wps_count == 0:
+        ctx.ui.warn(ctx.ui.t("scan.no_wps", count=len(result.networks)))
+        if not iface.startswith("wlan"):
+            ctx.ui.hint(ctx.ui.t("scan.iface_hint"))
     if result.error:
         ctx.ui.warn(result.error)
     return 0
@@ -804,7 +814,7 @@ def _status_line(ctx):
     root = ctx.ui.t("status.root") if is_root() else ctx.ui.t("status.no_root")
     if ctx.demo:
         root += " / " + ctx.ui.t("status.demo")
-    iface = ctx.cfg.get("iface") or (list_wireless_interfaces() or ["?"])[0]
+    iface = ctx.cfg.get("iface") or preferred_interface(list_wireless_interfaces()) or "?"
     return "{}  |  {}: {}  |  v{}".format(root, ctx.ui.t("app.interface"), iface, __version__)
 
 
@@ -818,10 +828,15 @@ def _scan_and_pick(ctx, iface):
             ctx.ui.hint(ctx.ui.t("scan.root_required"))
         return None
     if not result.networks:
-        ctx.ui.warn(ctx.ui.t("scan.empty"))
+        ctx.ui.warn(ctx.ui.t("scan.no_networks"))
+        if iface.startswith("p2p"):
+            ctx.ui.hint(ctx.ui.t("scan.p2p_hint"))
         return None
     wps_count = sum(1 for net in result.networks if net.wps)
     ctx.ui.info(ctx.ui.t("scan.found", count=len(result.networks), wps=wps_count))
+    if wps_count == 0:
+        ctx.ui.warn(ctx.ui.t("scan.no_wps", count=len(result.networks)))
+        return None
     return choose_network(ctx.ui, result.networks)
 
 

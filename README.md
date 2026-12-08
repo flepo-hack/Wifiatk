@@ -6,7 +6,7 @@ A friendlier Termux front-end for the [WiFuX](https://github.com/msrofficial/WiF
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Termux%20%2F%20Android-green)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.3-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.4-orange)](CHANGELOG.md)
 
 ![WifiATK dashboard](screenshots/wifiatk-dashboard.png)
 

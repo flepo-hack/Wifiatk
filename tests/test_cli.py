@@ -4,8 +4,10 @@ import json
 import os
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
+from wifiatk import cli
 from wifiatk.cli import main
 
 
@@ -32,6 +34,11 @@ class CliTests(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = main(args)
         return code, out.getvalue()
+
+    def test_resolve_iface_prefers_wlan_over_p2p(self):
+        ctx = SimpleNamespace(cfg={}, demo=False)
+        with mock.patch.object(cli, "list_wireless_interfaces", return_value=["p2p0", "wlan0"]):
+            self.assertEqual(cli.resolve_iface(ctx), "wlan0")
 
     def test_version(self):
         code, out = self.run_cli(["version"])

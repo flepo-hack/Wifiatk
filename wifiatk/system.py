@@ -72,6 +72,7 @@ class ScanResult:
     source: str = ""
     error: str = ""
     demo: bool = False
+    raw: str = ""
 
     def as_dict(self):
         return {
@@ -79,6 +80,7 @@ class ScanResult:
             "source": self.source,
             "error": self.error,
             "demo": self.demo,
+            "raw": self.raw,
         }
 
 
@@ -207,6 +209,24 @@ def list_wireless_interfaces():
     if not names:
         names.update(_proc_net_dev_interfaces())
     return sorted(names)
+
+
+def preferred_interface(interfaces):
+    """Pick the main WiFi interface; p2p0 is not suitable for WPS scans."""
+    names = [name for name in interfaces if name]
+    for name in names:
+        if name == "wlan0":
+            return name
+    for name in names:
+        if name.startswith("wlan"):
+            return name
+    for name in names:
+        if name.startswith("swlan"):
+            return name
+    for name in names:
+        if not name.startswith(("p2p", "ap", "rndis", "usb", "eth")):
+            return name
+    return ""
 
 
 def interface_state(iface):
@@ -400,12 +420,12 @@ def scan_networks(iface, timeout=25):
     if iw:
         result = run_root([iw, "dev", iface, "scan"], timeout=timeout)
         if result.ok and "BSS " in (result.stdout or ""):
-            return ScanResult(parse_iw_scan(result.stdout), source="iw")
+            return ScanResult(parse_iw_scan(result.stdout), source="iw", raw=result.stdout)
         errors.append(result.stderr.strip() or result.error or "iw failed")
     if iwlist:
         result = run_root([iwlist, iface, "scan"], timeout=timeout)
         if result.ok and "Cell " in (result.stdout or ""):
-            return ScanResult(parse_iwlist_scan(result.stdout), source="iwlist")
+            return ScanResult(parse_iwlist_scan(result.stdout), source="iwlist", raw=result.stdout)
         errors.append(result.stderr.strip() or result.error or "iwlist failed")
     if not iw and not iwlist:
         errors.append("iw/iwlist not installed")

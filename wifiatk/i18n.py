@@ -126,6 +126,26 @@ STRINGS = {
         "fi": "Ei WPS-verkkoja. Siirrä laitetta lähemmäs reititintä ja yritä uudelleen.",
         "en": "No WPS networks found. Move closer to the router and try again.",
     },
+    "scan.no_networks": {
+        "fi": "Ei verkkoja. Tarkista että WiFi on päällä ja liittymä on wlan0. Siirry lähemmäs reititintä.",
+        "en": "No networks found. Check that WiFi is on and the interface is wlan0. Move closer to the router.",
+    },
+    "scan.no_wps": {
+        "fi": "Löytyi {count} verkkoa, mutta ei WPS-verkkoja. Kytke WPS päälle reitittimessä.",
+        "en": "Found {count} networks but none advertise WPS. Enable WPS on the router.",
+    },
+    "scan.p2p_hint": {
+        "fi": "p2p0 ei ole pää-WiFi. Kokeile: wifiatk config --iface wlan0",
+        "en": "p2p0 is not the main WiFi interface. Try: wifiatk config --iface wlan0",
+    },
+    "scan.iface_hint": {
+        "fi": "Kokeile pääliittymää: wifiatk scan --iface wlan0",
+        "en": "Try the main WiFi interface: wifiatk scan --iface wlan0",
+    },
+    "scan.debug_saved": {
+        "fi": "Raakaskannaus tallennettu: {path}",
+        "en": "Raw scan saved: {path}",
+    },
     "scan.found": {"fi": "Löytyi {count} verkkoa ({wps} WPS).", "en": "Found {count} networks ({wps} WPS)."},
     "scan.demo": {"fi": "DEMO-tila: esimerkkidataa, ei oikea skannaus.", "en": "DEMO mode: sample data, not a real scan."},
     "scan.col_num": {"fi": "#", "en": "#"},

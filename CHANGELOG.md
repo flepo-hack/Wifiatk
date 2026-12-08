@@ -2,6 +2,22 @@
 
 All notable changes to WifiATK are documented here.
 
+## v1.0.4 - 2026-12-07
+
+### Fixed
+
+- Interface selection now prefers `wlan0` / `wlan*` over `p2p0`. Android
+  exposes `p2p0` next to the real WiFi interface, and scanning `p2p0` misses
+  WPS information.
+- `doctor` and the web dashboard use the same interface preference.
+- A scan with zero networks now says so; a scan with networks but no WPS says
+  how many networks were found and suggests enabling WPS.
+- `wifiatk scan --debug` saves the raw `iw` / `iwlist` output for diagnosis.
+
+### Tests
+
+- 48 unit tests.
+
 ## v1.0.3 - 2026-12-07
 
 ### Fixed

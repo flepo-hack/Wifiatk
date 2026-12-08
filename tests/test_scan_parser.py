@@ -11,6 +11,7 @@ from wifiatk.system import (
     normalize_bssid,
     parse_iw_scan,
     parse_iwlist_scan,
+    preferred_interface,
 )
 
 IW_SCAN = """
@@ -108,6 +109,17 @@ class ScanParserTests(unittest.TestCase):
             "pathlib.Path.iterdir", side_effect=PermissionError
         ), mock.patch("pathlib.Path.exists", side_effect=PermissionError):
             self.assertEqual(system.list_wireless_interfaces(), [])
+
+    def test_preferred_interface_skips_p2p(self):
+        self.assertEqual(preferred_interface(["p2p0", "wlan0"]), "wlan0")
+        self.assertEqual(preferred_interface(["p2p0", "wlan1"]), "wlan1")
+        self.assertEqual(preferred_interface(["p2p0", "swlan0"]), "swlan0")
+        self.assertEqual(preferred_interface(["p2p0"]), "")
+        self.assertEqual(preferred_interface([]), "")
+
+    def test_scan_result_keeps_raw_for_debug(self):
+        result = system.ScanResult(raw="BSS 00:11:22:33:44:55")
+        self.assertEqual(result.as_dict()["raw"], "BSS 00:11:22:33:44:55")
 
     def test_demo_networks(self):
         networks = demo_networks()

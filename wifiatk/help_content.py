@@ -444,6 +444,8 @@ Unauthorized access is a crime. You are responsible for your actions.""",
   wifiatk auto            kokeile kaikki WPS-verkot
   wifiatk reports         listaa raportit
   wifiatk adapters        liittymät ja monitor-tuki
+  wifiatk methods         hyökkäystapojen matriisi
+  wifiatk audit           WPS-audit: Pixie + PIN
   wifiatk doctor          tarkista ympäristö
   wifiatk doctor --fix    asenna puuttuvat
   wifiatk web             web-käyttöliittymä
@@ -459,6 +461,8 @@ Unauthorized access is a crime. You are responsible for your actions.""",
   wifiatk auto            try every WPS network
   wifiatk reports         list reports
   wifiatk adapters        interfaces and monitor support
+  wifiatk methods         attack-method matrix
+  wifiatk audit           WPS audit: Pixie + PIN
   wifiatk doctor          check the environment
   wifiatk doctor --fix    install missing pieces
   wifiatk web             web dashboard

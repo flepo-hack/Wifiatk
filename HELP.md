@@ -31,11 +31,15 @@ It does **not** use the WiFuX engine and does not ship a vendored engine.
 - `wlan0` exposed by the Wi-Fi adapter
 - `wpa_supplicant` and `wpa_cli`
 - `iw` or `iwlist` for scanning
+- `pixiewps` for native Pixie Dust (`pkg install pixiewps`)
 
 Check:
 
 ```bash
 su -c id
+wifiatk adapters
+wifiatk methods
+wifiatk audit
 wifiatk doctor
 wifiatk doctor --fix
 ```

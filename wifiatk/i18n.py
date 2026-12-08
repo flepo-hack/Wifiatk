@@ -101,6 +101,7 @@ STRINGS = {
     "menu.scan": {"fi": "Skannaa verkot", "en": "Scan networks"},
     "menu.attack": {"fi": "Hyökkää valittuun verkkoon", "en": "Attack a network"},
     "menu.auto": {"fi": "Automaattinen kiertue (--auto)", "en": "Automatic sweep (--auto)"},
+    "menu.audit": {"fi": "Audit: Pixie Dust + PIN", "en": "Audit: Pixie Dust + PIN"},
     "menu.sessions": {"fi": "Tallennetut istunnot", "en": "Saved sessions"},
     "menu.reports": {"fi": "Raportit ja tulokset", "en": "Reports and results"},
     "menu.doctor": {"fi": "Lääkäri: ympäristön tarkistus", "en": "Doctor: environment check"},

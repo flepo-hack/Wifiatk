@@ -6,7 +6,7 @@ A friendly Termux WPS audit console with a native `wpa_supplicant` backend.
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Termux%20%2F%20Android-green)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.1.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-orange)](CHANGELOG.md)
 
 ![WifiATK dashboard](screenshots/wifiatk-dashboard.png)
 
@@ -60,6 +60,8 @@ bash install.sh
 wifiatk doctor          # tarkista root, työkalut ja WPS-tausta
 wifiatk doctor --fix    # asenna puuttuvat
 wifiatk                 # interaktiivinen valikko
+wifiatk methods         # mitkä hyökkäykset toimivat tällä laitteella
+wifiatk audit           # WPS-audit: Pixie Dust + PIN
 wifiatk scan --debug    # tallenna raaka iw/iwlist-tuloste
 wifiatk web --demo      # esikatsele dashboard ilman rootia
 ```
@@ -67,13 +69,16 @@ wifiatk web --demo      # esikatsele dashboard ilman rootia
 ### Hyökkäystavat
 
 1. **PIN-yritys (natiivi)** - kokeilee oletus-PINejä ja BSSID-pohjaisia
-   PINejä `wps_pin`-komennolla. Tämä on oikea online-yritys.
+   PINejä `wps_pin`-komennolla. Tämä on oikea online-yritys. `--null-pin`
+   kokeilee ensin tyhjää PINiä.
 2. **PBC / painonappi** - lähettää `wps_pbc`-komennon. Paina reitittimen
    WPS-painiketta, kun WifiATK pyytää.
 3. **Pixie Dust (natiivi)** - lukee WPS-kättelyn `wpa_supplicant`in
    debug-lokista ja ratkaisee PINin `pixiewps`illä. Ei vaadi monitor-tilaa
    eikä `reaver`ia.
 4. **Auto** - kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
+5. **Audit** - järjestää WPS-verkot (lukitsemattomat, WPS 1.0, tunnetut
+   piirisarjat ensin) ja kokeilee Pixie Dustia ja sen jälkeen PINiä.
 
 `reaver` ja `bully` vaativat monitor-tilan ja pakettien injektoinnin. Androidin
 sisäinen Wi-Fi ei yleensä tue sitä, joten ne eivät toimi `wlan0`:lla. Siksi
@@ -123,6 +128,7 @@ Tulokset tallentuvat:
 
 Täysi opas: [`HELP.md`](HELP.md) ja `wifiatk help`.
 Reaverin rajoitukset: [`docs/REAVER.md`](docs/REAVER.md).
+Kaikki hyökkäystavat ja niiden vaatimukset: [`docs/METHODS.md`](docs/METHODS.md).
 
 ---
 
@@ -190,13 +196,15 @@ wifiatk web --demo        # dashboard preview, no root
 ### Attack modes
 
 1. **PIN attempt (native)** - tries default and BSSID-derived PINs with
-   `wps_pin`. This is a real online attempt.
+   `wps_pin`. This is a real online attempt. `--null-pin` tests the empty PIN
+   first.
 2. **PBC / push button** - sends `wps_pbc`. Press the router's WPS button
    when prompted.
 3. **Pixie Dust (native)** - reads the WPS exchange from `wpa_supplicant`
    debug output and recovers the PIN with `pixiewps`. No monitor mode and no
    `reaver`.
 4. **Auto** - tries default PINs on every WPS network found.
+5. **Audit** - ranks unlocked WPS targets and tries Pixie Dust, then PIN.
 
 `reaver` and `bully` need monitor mode and packet injection. Android's
 internal Wi-Fi normally cannot do that, so they do not work on `wlan0`.
@@ -219,6 +227,8 @@ wifiatk attack          # attack one network
 wifiatk auto            # try every WPS network
 wifiatk reports         # list reports
 wifiatk adapters        # interfaces + monitor-mode support
+wifiatk methods         # what works on internal Wi-Fi vs USB adapter
+wifiatk audit           # rank WPS targets, Pixie Dust then PIN
 wifiatk doctor          # environment check
 wifiatk doctor --fix    # install missing pieces
 wifiatk web             # web dashboard

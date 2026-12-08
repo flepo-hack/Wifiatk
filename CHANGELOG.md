@@ -2,6 +2,28 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.2.0 - 2026-12-08
+
+### Added
+
+- `wifiatk methods`: attack-method matrix for internal Wi-Fi and USB
+  monitor adapters. It covers WPS Pixie/PIN/PBC/NULL, reaver/bully, PMKID,
+  WPA handshake, WPA3/SAE, WEP and evil-twin.
+- `wifiatk audit`: ranks unlocked WPS targets (WPS 1.0 and known chipsets
+  first), tries Pixie Dust, then PIN, and skips locked APs.
+- `--null-pin` for the WPS PIN attack and audit.
+- `docs/METHODS.md` with Wifite/WiFuX method research and honest hardware
+  requirements.
+
+### Changed
+
+- Lockout errors stop the current target instead of hammering a locked AP.
+- Menu item 10 starts the WPS audit flow.
+
+### Tests
+
+- 70 unit tests.
+
 ## v2.1.0 - 2026-12-08
 
 ### Added

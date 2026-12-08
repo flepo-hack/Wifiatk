@@ -109,6 +109,18 @@ class WpsBackendTests(unittest.TestCase):
         self.assertFalse(pixie.ok)
         self.assertIn("pixiewps", pixie.error)
 
+    def test_null_pin_is_tried_first(self):
+        network = Network(bssid="aa:bb:cc:dd:ee:ff", ssid="Test")
+        backend = wps.Backend("wlan0", ctrl_dir="/tmp/wps-ctrl")
+        with mock.patch.object(wps, "pin_candidates", return_value=["12345670"]), mock.patch.object(
+            wps, "ensure_backend", return_value=backend
+        ), mock.patch.object(
+            wps, "try_pin", return_value=wps.WpsResult(ok=True, pin="")
+        ) as try_pin, mock.patch.object(wps.time, "sleep"):
+            result = wps.run_attack("wlan0", network, "brute", {"null_pin": True})
+        self.assertTrue(result.ok)
+        self.assertEqual(try_pin.call_args[0][2], "")
+
     def test_wps_cli_support_lists_commands(self):
         with mock.patch.object(wps, "wpa_cli_path", return_value="/bin/wpa_cli"), \
              mock.patch.object(wps, "run", return_value=CommandResult([], 0, "wps_pin\nwps_pbc\n")):

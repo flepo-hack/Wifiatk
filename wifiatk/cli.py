@@ -14,6 +14,7 @@ from pathlib import Path
 from . import __version__, guard, help_content
 from . import config as cfgmod
 from . import doctor as doctormod
+from . import methods as methodsmod
 from . import reports as reportsmod
 from . import wps as wpsmod
 from .i18n import LANGUAGES, detect_lang
@@ -95,6 +96,7 @@ def build_parser():
     attack.add_argument("--signal-analysis", action="store_true")
     attack.add_argument("--mac-changer", action="store_true")
     attack.add_argument("--force", action="store_true", help="Pixie force")
+    attack.add_argument("--null-pin", action="store_true", help="Try the empty/NULL WPS PIN first")
     attack.add_argument("--ignore-locks", action="store_true")
     attack.add_argument("--auto-vuln-list", action="store_true")
     attack.add_argument("--write-legacy", action="store_true")
@@ -128,6 +130,17 @@ def build_parser():
 
     adapters = command("adapters", "List wireless interfaces and monitor-mode support.")
     adapters.add_argument("--json", action="store_true")
+
+    methods = command("methods", "Show which attacks work on this device.")
+    methods.add_argument("--json", action="store_true")
+
+    audit = command("audit", "Rank WPS targets and try Pixie Dust then PIN.")
+    audit.add_argument("--iface", help="Wireless interface")
+    audit.add_argument("--limit", type=int, default=10, help="Maximum targets to try")
+    audit.add_argument("--no-pixie", action="store_true", help="Skip Pixie Dust")
+    audit.add_argument("--null-pin", action="store_true", help="Try NULL PIN first")
+    audit.add_argument("--report", action="store_true", help="Write HTML report")
+    audit.add_argument("--authorized", action="store_true", help="Confirm you own the networks")
 
     reports = command("reports", "List reports and cracked networks.")
     reports.add_argument("--json", action="store_true")
@@ -300,6 +313,7 @@ def _options_from_args(args):
         "signal_analysis": getattr(args, "signal_analysis", False),
         "mac_changer": getattr(args, "mac_changer", False),
         "pixie_force": getattr(args, "force", False),
+        "null_pin": getattr(args, "null_pin", False),
         "ignore_locks": getattr(args, "ignore_locks", False),
         "auto_vuln_list": getattr(args, "auto_vuln_list", False),
         "write_legacy": getattr(args, "write_legacy", False),
@@ -545,6 +559,118 @@ def cmd_reports(ctx, args):
         else:
             ctx.ui.info(latest["path"])
     return 0
+
+
+def cmd_methods(ctx, args):
+    rows = methodsmod.method_rows()
+    if getattr(args, "json", False):
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    table = []
+    for row in rows:
+        table.append(
+            [
+                row["name"],
+                "yes" if row["internal"] else "no",
+                "yes" if row["usb_monitor"] else "no",
+                row["status"],
+            ]
+        )
+    ctx.ui.table(["Method", "Internal", "USB", "Status"], table, max_widths=[20, 8, 5, 50])
+    ctx.ui.hint("Internal Android Wi-Fi normally supports WPS only. PMKID, handshake, WPA3, WEP and evil-twin need monitor mode and packet injection.")
+    return 0
+
+
+def _audit_targets(networks):
+    vulnerable = ("ralink", "realtek", "broadcom", "mediatek", "mtk")
+
+    def rank(net):
+        locked = 1 if net.wps_locked else 0
+        version = 0 if str(net.wps_version).startswith("1") else 1
+        vendor = 0 if any(name in (net.manufacturer or "").lower() for name in vulnerable) else 1
+        signal = abs(net.signal or 100)
+        return (locked, version, vendor, signal)
+
+    return sorted((net for net in networks if net.wps), key=rank)
+
+
+def _run_audit(ctx, iface, limit=10, no_pixie=False, null_pin=False, report=False):
+    scanned = _scan_or_demo(ctx, iface)
+    if scanned is None:
+        return 1
+    targets = _audit_targets(scanned.networks)
+    if not targets:
+        ctx.ui.warn(ctx.ui.t("scan.no_wps_targets"))
+        return 1
+    rows = []
+    for index, net in enumerate(targets, 1):
+        rows.append(
+            [
+                index,
+                net.ssid or "(hidden)",
+                net.bssid,
+                net.channel or "?",
+                ctx.ui.signal_bar(net.signal),
+                "yes" if net.wps_locked else "no",
+                net.wps_version or "?",
+                net.manufacturer or "?",
+            ]
+        )
+    ctx.ui.table(
+        ["#", "SSID", "BSSID", "Ch", "Signal", "Locked", "WPS", "Vendor"],
+        rows,
+        max_widths=[3, 24, 17, 4, 18, 6, 5, 18],
+    )
+    if not guard.ensure_terms(ctx.cfg, ctx.ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive):
+        return 1
+    if not guard.confirm_ownership(
+        "(all WPS networks)", ctx.ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive
+    ):
+        return 1
+    if not ctx.demo and not _root_ready(ctx):
+        return 1
+    options = {"null_pin": null_pin, "html_report": report, "max_attempts": 20}
+    for net in targets[: max(1, limit)]:
+        if net.wps_locked:
+            ctx.ui.warn("{}: WPS is locked; skipping".format(net.ssid or net.bssid))
+            continue
+        modes = [] if no_pixie else ["pixie"]
+        modes.append("brute")
+        for mode in modes:
+            ctx.ui.info("{} ({}): {}".format(net.ssid or "(hidden)", net.bssid, mode))
+            result = wpsmod.run_attack(iface, net, mode, options, on_line=ctx.ui.write, demo=ctx.demo)
+            if result.ok:
+                ctx.ui.ok(ctx.ui.t("attack.success"))
+                if result.pin:
+                    ctx.ui.kv(ctx.ui.t("attack.pin"), result.pin)
+                if result.psk:
+                    ctx.ui.kv(ctx.ui.t("attack.psk"), result.psk)
+                if result.report:
+                    ctx.ui.info(ctx.ui.t("attack.report_saved", path=result.report))
+                return 0
+            lowered = (result.error or "").lower()
+            if "locked" in lowered or "lockout" in lowered:
+                ctx.ui.warn("{}: WPS locked; stopping this target".format(net.ssid or net.bssid))
+                break
+            if result.error:
+                ctx.ui.hint(result.error)
+    ctx.ui.warn("Audit finished; no WPS target accepted Pixie Dust or PIN")
+    return 1
+
+
+def cmd_audit(ctx, args):
+    iface = resolve_iface(ctx, args.iface)
+    if not iface:
+        ctx.ui.err(ctx.ui.t("scan.iface_missing"))
+        return 1
+    return _run_audit(
+        ctx,
+        iface,
+        limit=getattr(args, "limit", 10),
+        no_pixie=getattr(args, "no_pixie", False),
+        null_pin=getattr(args, "null_pin", False),
+        report=getattr(args, "report", False),
+    )
 
 
 def cmd_adapters(ctx, args):
@@ -930,6 +1056,19 @@ def auto_flow(ctx):
     return code
 
 
+def audit_flow(ctx):
+    iface = resolve_iface(ctx)
+    if not iface:
+        ctx.ui.err(ctx.ui.t("scan.iface_missing"))
+        ctx.ui.pause()
+        return 1
+    ctx.ui.title(ctx.ui.t("menu.audit"))
+    ctx.ui.write("Rank WPS targets, then try Pixie Dust and PIN. Only unlocked WPS networks are attempted.")
+    code = _run_audit(ctx, iface)
+    ctx.ui.pause()
+    return code
+
+
 def sessions_flow(ctx):
     cmd_sessions(ctx, argparse.Namespace(json=False))
     items = reportsmod.list_sessions()
@@ -1068,6 +1207,7 @@ def interactive(ctx):
             ("7", ui.t("menu.web")),
             ("8", ui.t("menu.help")),
             ("9", ui.t("menu.settings")),
+            ("10", ui.t("menu.audit")),
             ("0", ui.t("app.exit")),
         ]
         for key, label in options:
@@ -1084,6 +1224,7 @@ def interactive(ctx):
             "7": web_flow,
             "8": help_flow,
             "9": settings_flow,
+            "10": audit_flow,
         }
         if choice in ("0", "q", "exit", ""):
             ui.write("")
@@ -1130,6 +1271,10 @@ def main(argv=None):
         return cmd_reports(ctx, args)
     if args.command == "adapters":
         return cmd_adapters(ctx, args)
+    if args.command == "methods":
+        return cmd_methods(ctx, args)
+    if args.command == "audit":
+        return cmd_audit(ctx, args)
     if args.command == "doctor":
         return cmd_doctor(ctx, args)
     if args.command == "help":

@@ -464,6 +464,81 @@ def parse_wpa_cli_scan_results(text):
     return found
 
 
+def _security_from_wpa_flags(flags):
+    upper = (flags or "").upper()
+    if "SAE" in upper or "WPA3" in upper:
+        return "WPA3"
+    if "WPA2" in upper:
+        return "WPA2"
+    if "WPA" in upper:
+        return "WPA"
+    if "WEP" in upper:
+        return "WEP"
+    return "Open"
+
+
+def parse_wpa_cli_networks(text):
+    """Parse ``wpa_cli scan_results`` into full :class:`Network` rows."""
+    networks = []
+    for line in (text or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) < 4:
+            continue
+        bssid = parts[0].strip().lower()
+        if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", bssid):
+            continue
+        try:
+            freq = int(float(parts[1]))
+        except (ValueError, IndexError):
+            freq = 0
+        try:
+            signal = int(float(parts[2]))
+        except (ValueError, IndexError):
+            signal = 0
+        flags = parts[3]
+        ssid = parts[4].strip() if len(parts) > 4 else ""
+        networks.append(
+            Network(
+                bssid=bssid,
+                ssid=ssid,
+                freq=freq,
+                channel=freq_to_channel(freq) if freq else 0,
+                signal=signal,
+                wps="[WPS]" in flags,
+                security=_security_from_wpa_flags(flags),
+                band=freq_to_band(freq) if freq else "",
+            )
+        )
+    return networks
+
+
+def _wpa_cli_scan(iface, timeout=10):
+    """Ask the running supplicant to scan and return its ``scan_results``."""
+    wpa = which("wpa_cli")
+    if not wpa:
+        return "", ""
+    bases = [[wpa, "-p", ctrl, "-i", iface] for ctrl in WPA_CTRL_DIRS]
+    bases.append([wpa, "-i", iface])
+    for base in bases:
+        status = run_root(base + ["status"], timeout=5)
+        if status.code != 0 or "wpa_state" not in (status.stdout or ""):
+            continue
+        run_root(base + ["scan"], timeout=10)
+        deadline = time.time() + max(1, timeout)
+        last = ""
+        while time.time() < deadline:
+            result = run_root(base + ["scan_results"], timeout=10)
+            if result.ok and "bssid / frequency" in (result.stdout or ""):
+                last = result.stdout
+                rows = [line for line in result.stdout.splitlines() if line.strip()]
+                if len(rows) > 1:
+                    return last, " ".join(base[:4])
+            time.sleep(1)
+        if last:
+            return last, " ".join(base[:4])
+    return "", ""
+
+
 def merge_scan_networks(groups):
     """Merge scan sources by BSSID; one source may expose WPS while another does not."""
     merged = {}
@@ -496,7 +571,7 @@ def merge_scan_networks(groups):
 
 
 def scan_networks(iface, timeout=25):
-    """Run ``iw`` and ``iwlist`` as root and merge their WPS details."""
+    """Run ``iw``/``iwlist`` and the supplicant scan, then merge the results."""
     if not iface:
         return ScanResult(error="no-interface")
     iw = which("iw")
@@ -505,8 +580,15 @@ def scan_networks(iface, timeout=25):
     raws = []
     sources = []
     errors = []
+    ip = which("ip")
+    if ip:
+        run_root([ip, "link", "set", iface, "up"], timeout=5)
     if iw:
         result = run_root([iw, "dev", iface, "scan"], timeout=timeout)
+        if not result.ok and "doesn't support scanning" in (result.stderr or "").lower():
+            run_root(["/system/bin/svc", "wifi", "enable"], timeout=5)
+            time.sleep(2)
+            result = run_root([iw, "dev", iface, "scan"], timeout=timeout)
         if result.ok and "BSS " in (result.stdout or ""):
             groups.append(parse_iw_scan(result.stdout))
             raws.append("### iw\n" + result.stdout)
@@ -524,22 +606,18 @@ def scan_networks(iface, timeout=25):
     if not iw and not iwlist:
         errors.append("iw/iwlist not installed")
     networks = merge_scan_networks(groups)
+    if not networks or not any(net.wps for net in networks):
+        wpa_out, _ = _wpa_cli_scan(iface, timeout=min(10, timeout))
+        if wpa_out:
+            wpa_networks = parse_wpa_cli_networks(wpa_out)
+            if wpa_networks:
+                groups.append(wpa_networks)
+                raws.append("### wpa_cli\n" + wpa_out)
+                sources.append("wpa_cli")
+                networks = merge_scan_networks(groups)
     if networks:
-        wpa = which("wpa_cli")
-        if wpa:
-            for ctrl in WPA_CTRL_DIRS:
-                result = run_root([wpa, "-p", ctrl, "-i", iface, "scan_results"], timeout=10)
-                if result.ok and "bssid / frequency" in (result.stdout or ""):
-                    wps_flags = parse_wpa_cli_scan_results(result.stdout)
-                    if wps_flags:
-                        for net in networks:
-                            net.wps = net.wps or wps_flags.get(net.bssid, False)
-                        raws.append("### wpa_cli\n" + result.stdout)
-                        sources.append("wpa_cli")
-                    break
         return ScanResult(networks, source="+".join(sources), raw="\n".join(raws))
     return ScanResult(error="; ".join(e for e in errors if e))
-
 
 def demo_networks():
     raw = [

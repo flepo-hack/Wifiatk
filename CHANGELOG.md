@@ -2,6 +2,20 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.0.4 - 2026-12-07
+
+### Fixed
+
+- Scan now falls back to `wpa_cli scan` + `scan_results` when `iw` says
+  "Interface doesn't support scanning". This is the normal Android case.
+- `wpa_cli` results provide SSID, signal, security and the `[WPS]` flag.
+- WifiATK brings the interface up and retries once after `svc wifi enable`.
+- Scan source can now be `wpa_cli` alone, not only `iw+iwlist`.
+
+### Tests
+
+- 61 unit tests.
+
 ## v2.0.3 - 2026-12-07
 
 ### Fixed

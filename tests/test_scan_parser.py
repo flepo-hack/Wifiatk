@@ -13,6 +13,7 @@ from wifiatk.system import (
     normalize_bssid,
     parse_iw_scan,
     parse_iwlist_scan,
+    parse_wpa_cli_networks,
     parse_wpa_cli_scan_results,
     preferred_interface,
 )
@@ -120,6 +121,36 @@ class ScanParserTests(unittest.TestCase):
             "aa:bb:cc:dd:ee:02\t2437\t-60\t[ESS]\tOther\n"
         )
         self.assertEqual(parse_wpa_cli_scan_results(sample), {"aa:bb:cc:dd:ee:01": True})
+
+    def test_scan_falls_back_to_wpa_cli_when_iw_cannot_scan(self):
+        wpa_out = (
+            "bssid / frequency / signal level / flags / ssid\n"
+            "aa:bb:cc:dd:ee:01\t2412\t-40\t[WPA2-PSK-CCMP][WPS][ESS]\tTarget\n"
+        )
+
+        def fake_run_root(args, timeout=30):
+            if "wpa_cli" in args[0] and args[-1] == "status":
+                return CommandResult(args, 0, stdout="wpa_state=COMPLETED\n")
+            if "wpa_cli" in args[0] and args[-1] == "scan":
+                return CommandResult(args, 0, stdout="OK\n")
+            if "wpa_cli" in args[0] and args[-1] == "scan_results":
+                return CommandResult(args, 0, stdout=wpa_out)
+            if "iwlist" in args[0]:
+                return CommandResult(args, 1, stderr="iwlist failed")
+            return CommandResult(args, 1, stderr="iw failed")
+
+        with mock.patch(
+            "wifiatk.system.which",
+            side_effect=lambda name: "/usr/bin/" + name if name in ("iw", "iwlist", "wpa_cli") else None,
+        ), mock.patch("wifiatk.system.run_root", side_effect=fake_run_root):
+            result = system.scan_networks("wlan0")
+
+        self.assertEqual(result.source, "wpa_cli")
+        self.assertEqual(len(result.networks), 1)
+        self.assertTrue(result.networks[0].wps)
+        self.assertEqual(result.networks[0].security, "WPA2")
+        self.assertEqual(result.networks[0].ssid, "Target")
+        self.assertEqual(parse_wpa_cli_networks(wpa_out)[0].channel, 1)
 
     def test_scan_merges_wps_from_iwlist(self):
         iw_out = "BSS aa:bb:cc:dd:ee:01(on wlan0)\n\tfreq: 2412\n\tSSID: Test\n\tsignal: -50\n"

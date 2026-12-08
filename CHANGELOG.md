@@ -2,6 +2,17 @@
 
 All notable changes to WifiATK are documented here.
 
+## v1.0.5 - 2026-12-07
+
+### Fixed
+
+- A saved `p2p0` interface is ignored when `wlan0` / `wlan*` is available.
+  Explicit `--iface` still overrides the choice.
+
+### Tests
+
+- 50 unit tests.
+
 ## v1.0.4 - 2026-12-07
 
 ### Fixed

@@ -229,6 +229,13 @@ def preferred_interface(interfaces):
     return ""
 
 
+def choose_interface(configured, interfaces):
+    """Use a configured interface unless it is a p2p interface with wlan available."""
+    if configured and not configured.startswith("p2p"):
+        return configured
+    return preferred_interface(interfaces)
+
+
 def interface_state(iface):
     state = {"name": iface, "up": False, "operstate": "unknown", "mac": ""}
     base = Path("/sys/class/net") / iface

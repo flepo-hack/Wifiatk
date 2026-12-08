@@ -4,6 +4,7 @@ from unittest import mock
 from wifiatk import system
 from wifiatk.system import (
     Network,
+    choose_interface,
     demo_networks,
     freq_to_band,
     freq_to_channel,
@@ -116,6 +117,12 @@ class ScanParserTests(unittest.TestCase):
         self.assertEqual(preferred_interface(["p2p0", "swlan0"]), "swlan0")
         self.assertEqual(preferred_interface(["p2p0"]), "")
         self.assertEqual(preferred_interface([]), "")
+
+    def test_choose_interface_replaces_saved_p2p(self):
+        self.assertEqual(choose_interface("p2p0", ["p2p0", "wlan0"]), "wlan0")
+        self.assertEqual(choose_interface("wlan1", ["p2p0", "wlan0"]), "wlan1")
+        self.assertEqual(choose_interface("", ["p2p0", "wlan0"]), "wlan0")
+        self.assertEqual(choose_interface("p2p0", ["p2p0"]), "")
 
     def test_scan_result_keeps_raw_for_debug(self):
         result = system.ScanResult(raw="BSS 00:11:22:33:44:55")

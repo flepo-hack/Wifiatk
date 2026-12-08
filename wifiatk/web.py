@@ -22,11 +22,11 @@ from . import engine as enginemod
 from . import reports as reportsmod
 from .system import (
     Network,
+    choose_interface,
     demo_scan,
     is_root,
     is_termux,
     list_wireless_interfaces,
-    preferred_interface,
     scan_networks,
 )
 
@@ -281,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
             self.state.cfg.get("engine_path"), self.state.cfg.get("python_cmd"), probe=True
         )
         interfaces = list_wireless_interfaces()
-        iface = self.state.cfg.get("iface") or preferred_interface(interfaces)
+        iface = choose_interface(self.state.cfg.get("iface"), interfaces)
         if not iface and self.state.demo:
             iface = "wlan0"
         return {
@@ -303,7 +303,7 @@ class Handler(BaseHTTPRequestHandler):
         iface = (query.get("iface") or [self.state.cfg.get("iface") or ""])[0]
         if not iface:
             interfaces = list_wireless_interfaces()
-            iface = preferred_interface(interfaces)
+            iface = choose_interface(self.state.cfg.get("iface"), interfaces)
         if demo:
             result = demo_scan()
             self._json(200, {"iface": iface or "wlan0", **result.as_dict()})
@@ -379,7 +379,7 @@ class Handler(BaseHTTPRequestHandler):
         iface = str(body.get("iface") or self.state.cfg.get("iface") or "")
         if not iface:
             interfaces = list_wireless_interfaces()
-            iface = preferred_interface(interfaces)
+            iface = choose_interface(self.state.cfg.get("iface"), interfaces)
         if not iface and not self.state.demo:
             self._error(400, "no interface")
             return

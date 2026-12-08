@@ -6,10 +6,10 @@ from . import config as cfgmod
 from . import engine as enginemod
 from . import reports as reportsmod
 from .system import (
+    choose_interface,
     is_root,
     is_termux,
     list_wireless_interfaces,
-    preferred_interface,
     rfkill_blocked,
     run,
     su_binary,
@@ -127,7 +127,7 @@ def run_checks(config=None, demo=False):
         interfaces = list_wireless_interfaces()
     except OSError:
         interfaces = []
-    selected = cfg.get("iface") or preferred_interface(interfaces)
+    selected = choose_interface(cfg.get("iface"), interfaces)
     checks.append(
         Check(
             "iface",

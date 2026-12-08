@@ -40,6 +40,11 @@ class CliTests(unittest.TestCase):
         with mock.patch.object(cli, "list_wireless_interfaces", return_value=["p2p0", "wlan0"]):
             self.assertEqual(cli.resolve_iface(ctx), "wlan0")
 
+    def test_resolve_iface_ignores_saved_p2p(self):
+        ctx = SimpleNamespace(cfg={"iface": "p2p0"}, demo=False)
+        with mock.patch.object(cli, "list_wireless_interfaces", return_value=["p2p0", "wlan0"]):
+            self.assertEqual(cli.resolve_iface(ctx), "wlan0")
+
     def test_version(self):
         code, out = self.run_cli(["version"])
         self.assertEqual(code, 0)

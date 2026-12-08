@@ -19,11 +19,11 @@ from . import reports as reportsmod
 from .i18n import LANGUAGES, detect_lang
 from .system import (
     Network,
+    choose_interface,
     demo_scan,
     is_root,
     list_wireless_interfaces,
     normalize_bssid,
-    preferred_interface,
     scan_networks,
     su_binary,
     sudo_available,
@@ -204,10 +204,8 @@ def build_context(args):
 def resolve_iface(ctx, requested=None):
     if requested:
         return requested
-    if ctx.cfg.get("iface"):
-        return ctx.cfg["iface"]
     # Android always exposes wlan0 even when sysfs/iw discovery is restricted.
-    return preferred_interface(list_wireless_interfaces()) or "wlan0"
+    return choose_interface(ctx.cfg.get("iface"), list_wireless_interfaces()) or "wlan0"
 
 
 def _iface_label(net):
@@ -814,7 +812,7 @@ def _status_line(ctx):
     root = ctx.ui.t("status.root") if is_root() else ctx.ui.t("status.no_root")
     if ctx.demo:
         root += " / " + ctx.ui.t("status.demo")
-    iface = ctx.cfg.get("iface") or preferred_interface(list_wireless_interfaces()) or "?"
+    iface = choose_interface(ctx.cfg.get("iface"), list_wireless_interfaces()) or "?"
     return "{}  |  {}: {}  |  v{}".format(root, ctx.ui.t("app.interface"), iface, __version__)
 
 

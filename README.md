@@ -6,7 +6,7 @@ A friendly Termux WPS audit console with a native `wpa_supplicant` backend.
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Termux%20%2F%20Android-green)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.2.1-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-orange)](CHANGELOG.md)
 
 ![WifiATK dashboard](screenshots/wifiatk-dashboard.png)
 
@@ -112,6 +112,12 @@ Tulokset tallentuvat:
 - **Ei WPS-verkkoja**: tarkista, että WPS on päällä reitittimessä. Aja
   `wifiatk scan --iface wlan0 --debug` ja katso
   `~/.local/share/wifiatk/logs/scan-*.txt`.
+- **Skannaus ei löydä mitään**: Android 11+ tallentaa skannauksen
+  `cmd wifi` -palveluun. Kokeile:
+  `su -c 'cmd wifi start-scan; cmd wifi list-scan-results'`.
+  WifiATK käyttää tätä automaattisesti. Jos ei toimi, asenna
+  Termux:API-sovellus ja `pkg install termux-api`, anna sijaintilupa ja
+  kokeile `termux-wifi-scaninfo`.
 - **Väärä liittymä**: Android näyttää usein `p2p0`-liittymän. WifiATK
   valitsee `wlan0`:n, mutta voit pakottaa sen:
   `wifiatk config --iface wlan0`.

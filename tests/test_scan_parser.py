@@ -11,8 +11,10 @@ from wifiatk.system import (
     freq_to_channel,
     is_valid_bssid,
     normalize_bssid,
+    parse_cmd_wifi_scan_results,
     parse_iw_scan,
     parse_iwlist_scan,
+    parse_termux_wifi_scaninfo,
     parse_wpa_cli_networks,
     parse_wpa_cli_scan_results,
     preferred_interface,
@@ -39,6 +41,21 @@ BSS aa:bb:cc:dd:ee:ff(on wlan0)
                  * Authentication suites: SAE
         WPS:     * Version: 2.0
                  * AP setup locked: 0x01
+"""
+
+CMD_WIFI_SCAN = """
+    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
+  98:97:cc:50:f6:bf       5240        -90              4.404    NW-DQA-FYH_5G1                    [WPA2-PSK-CCMP][RSN-PSK-CCMP][WPA-PSK-CCMP][ESS]
+  a8:15:4d:3f:01:22       2472        -72              4.403    z n r j 3 z                       [WPA-PSK-TKIP+CCMP][WPA2-PSK-TKIP+CCMP][RSN-PSK-TKIP+CCMP][ESS][WPS]
+"""
+
+TERMUX_SCAN = """
+[
+  {"bssid": "68:8b:0f:f6:6f:96", "frequency_mhz": 2412, "rssi": -50, "ssid": "CMCC-nJtm",
+   "capabilities": "[WPA2-PSK-CCMP][WPS]"},
+  {"bssid": "aa:bb:cc:dd:ee:ff", "frequency_mhz": 5180, "rssi": -61, "ssid": "Office 5G",
+   "capabilities": "[RSN-PSK-CCMP]"}
+]
 """
 
 IWLIST_SCAN = """
@@ -73,6 +90,47 @@ class ScanParserTests(unittest.TestCase):
         self.assertEqual(second.signal, -71)
         self.assertTrue(second.wps_locked)
         self.assertEqual(second.security, "WPA3")
+
+    def test_parse_cmd_wifi_scan_results(self):
+        networks = parse_cmd_wifi_scan_results(CMD_WIFI_SCAN)
+        self.assertEqual(len(networks), 2)
+        first, second = networks
+        self.assertEqual(first.bssid, "98:97:cc:50:f6:bf")
+        self.assertEqual(first.channel, 48)
+        self.assertEqual(first.signal, -90)
+        self.assertEqual(first.security, "WPA2")
+        self.assertFalse(first.wps)
+        self.assertEqual(second.ssid, "z n r j 3 z")
+        self.assertTrue(second.wps)
+        self.assertEqual(second.channel, 13)
+
+    def test_parse_termux_wifi_scaninfo(self):
+        networks = parse_termux_wifi_scaninfo(TERMUX_SCAN)
+        self.assertEqual(len(networks), 2)
+        self.assertEqual(networks[0].ssid, "CMCC-nJtm")
+        self.assertTrue(networks[0].wps)
+        self.assertEqual(networks[0].channel, 1)
+        self.assertEqual(networks[1].ssid, "Office 5G")
+        self.assertFalse(networks[1].wps)
+        self.assertEqual(networks[1].channel, 36)
+
+    def test_scan_networks_falls_back_to_cmd_wifi(self):
+        def fake_run(args, timeout=30):
+            if "start-scan" in args:
+                return CommandResult(args, 0)
+            if "list-scan-results" in args:
+                return CommandResult(args, 0, stdout=CMD_WIFI_SCAN)
+            return CommandResult(args, 0)
+
+        with mock.patch.object(system, "which", side_effect=lambda name: "/system/bin/cmd" if name == "cmd" else None), \
+             mock.patch.object(system, "is_root", return_value=False), \
+             mock.patch.object(system, "su_binary", return_value=None), \
+             mock.patch.object(system, "run", side_effect=fake_run), \
+             mock.patch.object(system.time, "sleep"):
+            result = system.scan_networks("wlan0", timeout=3)
+        self.assertEqual(result.source, "cmd_wifi")
+        self.assertEqual(len(result.networks), 2)
+        self.assertTrue(any(net.wps for net in result.networks))
 
     def test_parse_iwlist_scan(self):
         networks = parse_iwlist_scan(IWLIST_SCAN)

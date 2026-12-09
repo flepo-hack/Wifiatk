@@ -25,6 +25,18 @@ If Monitor is `no`, `reaver`, `bully`, `wash`, `airmon-ng` and `wifite`
 cannot use that radio. A USB Wi-Fi adapter with monitor mode and packet
 injection is required for those tools.
 
+## If scanning finds nothing
+
+Android 11+ exposes the framework scan cache through `cmd wifi`:
+
+```bash
+su -c 'cmd wifi start-scan; cmd wifi list-scan-results'
+```
+
+WifiATK tries `iw`, `iwlist`, `wpa_cli`, `cmd wifi` and
+`termux-wifi-scaninfo` in that order. The Termux:API path needs the
+Termux:API app, the `termux-api` package and location permission.
+
 ## The replacement used by WifiATK
 
 WifiATK uses the WPS exchange from `wpa_supplicant` instead of raw monitor

@@ -2,6 +2,25 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.3.0 - 2026-12-08
+
+### Added
+
+- Android `cmd wifi` scan source: `start-scan` + `list-scan-results`.
+  Works on Android 11+ without monitor mode.
+- Termux:API `termux-wifi-scaninfo` scan source for non-root scanning.
+- More Android `wpa_supplicant` control-socket directories.
+- `doctor` reports which scan sources are available.
+
+### Changed
+
+- Scan order is now `iw` -> `iwlist` -> `wpa_cli` -> `cmd wifi` ->
+  Termux:API. WifiATK keeps the first source that exposes WPS.
+
+### Tests
+
+- 75 unit tests.
+
 ## v2.2.1 - 2026-12-08
 
 ### Fixed

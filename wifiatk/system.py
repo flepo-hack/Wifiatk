@@ -1,5 +1,6 @@
 """System discovery, root helpers and WPS scan parsing."""
 
+import json
 import os
 import re
 import shlex
@@ -13,6 +14,9 @@ WPA_CTRL_DIRS = (
     "/data/misc/wifi/sockets",
     "/data/vendor/wifi/wpa/sockets",
     "/data/vendor/wifi/sockets",
+    "/data/vendor/wifi/wpa_supplicant",
+    "/data/misc/wifi/wpa_supplicant",
+    "/data/misc/apexdata/com.android.wifi/sockets",
     "/data/data/com.termux/files/usr/var/run/wpa_supplicant",
 )
 
@@ -575,6 +579,139 @@ def parse_wpa_cli_networks(text):
     return networks
 
 
+def parse_cmd_wifi_scan_results(text):
+    """Parse Android ``cmd wifi list-scan-results``.
+
+    Columns are BSSID, frequency, RSSI, age, SSID and flags. The SSID may
+    contain spaces; flags are the bracketed suffix.
+    """
+    networks = []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line or line.lower().startswith("bssid"):
+            continue
+        match = re.match(
+            r"^([0-9a-fA-F:]{17})\s+(\d+)\s+(-?\d+)\s+[0-9.]+\s+(.*)$", line
+        )
+        if not match:
+            continue
+        bssid, freq, rssi, rest = match.groups()
+        flags = ""
+        bracket = rest.find("[")
+        if bracket >= 0:
+            ssid = rest[:bracket].strip()
+            flags = rest[bracket:].strip()
+        else:
+            ssid = rest.strip()
+        try:
+            freq = int(freq)
+            rssi = int(rssi)
+        except ValueError:
+            continue
+        networks.append(
+            Network(
+                bssid=bssid.lower(),
+                ssid=ssid,
+                freq=freq,
+                channel=freq_to_channel(freq) if freq else 0,
+                signal=rssi,
+                wps="WPS" in flags.upper(),
+                security=_security_from_wpa_flags(flags),
+                band=freq_to_band(freq) if freq else "",
+            )
+        )
+    return networks
+
+
+def parse_termux_wifi_scaninfo(text):
+    """Parse JSON from ``termux-wifi-scaninfo`` (Termux:API)."""
+    try:
+        data = json.loads(text or "[]")
+    except (TypeError, ValueError):
+        return []
+    if isinstance(data, dict):
+        data = data.get("results") or data.get("networks") or []
+    if not isinstance(data, list):
+        return []
+    networks = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        bssid = str(item.get("bssid") or "").strip().lower()
+        if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", bssid):
+            continue
+        try:
+            freq = int(item.get("frequency_mhz") or item.get("frequency") or 0)
+        except (TypeError, ValueError):
+            freq = 0
+        try:
+            rssi = int(item.get("rssi") or item.get("level") or 0)
+        except (TypeError, ValueError):
+            rssi = 0
+        caps = str(item.get("capabilities") or item.get("flags") or "")
+        ssid = str(item.get("ssid") or "")
+        if ssid.startswith("<unknown"):
+            ssid = ""
+        networks.append(
+            Network(
+                bssid=bssid,
+                ssid=ssid,
+                freq=freq,
+                channel=freq_to_channel(freq) if freq else 0,
+                signal=rssi,
+                wps="WPS" in caps.upper(),
+                security=_security_from_wpa_flags(caps),
+                band=freq_to_band(freq) if freq else "",
+            )
+        )
+    return networks
+
+
+def _android_cmd():
+    found = which("cmd")
+    if found:
+        return found
+    for path in ("/system/bin/cmd", "/system/xbin/cmd"):
+        if Path(path).is_file():
+            return path
+    return ""
+
+
+def _cmd_wifi_scan(iface, timeout=12):
+    """Use Android's ``cmd wifi`` service; works without monitor mode."""
+    cmd = _android_cmd()
+    if not cmd:
+        return "", "cmd wifi not found"
+    errors = []
+    runner = run_root if (is_root() or su_binary()) else run
+    started = runner([cmd, "wifi", "start-scan"], timeout=5)
+    if not started.ok:
+        errors.append(started.stderr.strip() or started.error or "start-scan failed")
+    time.sleep(2)
+    deadline = time.time() + max(1, timeout)
+    last = ""
+    while time.time() < deadline:
+        result = runner([cmd, "wifi", "list-scan-results"], timeout=10)
+        if result.ok and result.stdout.strip():
+            last = result.stdout
+            if any(line.strip() and not line.strip().lower().startswith("bssid") for line in last.splitlines()):
+                return last, ""
+        errors.append(result.stderr.strip() or result.error or "list-scan-results failed")
+        time.sleep(1)
+    return last, "; ".join(e for e in errors if e)
+
+
+def _termux_wifi_scan(timeout=10):
+    """Use Termux:API's ``termux-wifi-scaninfo`` when installed."""
+    tool = which("termux-wifi-scaninfo")
+    if not tool:
+        return "", "termux-wifi-scaninfo not installed"
+    result = run([tool], timeout=timeout)
+    if result.ok and result.stdout.strip():
+        return result.stdout, ""
+    return "", result.stderr.strip() or result.error or "termux-wifi-scaninfo failed"
+
+
 def _wpa_cli_scan(iface, timeout=10):
     """Ask the running supplicant to scan and return its ``scan_results``."""
     wpa = which("wpa_cli")
@@ -670,7 +807,7 @@ def scan_networks(iface, timeout=25):
         errors.append("iw/iwlist not installed")
     networks = merge_scan_networks(groups)
     if not networks or not any(net.wps for net in networks):
-        wpa_out, _ = _wpa_cli_scan(iface, timeout=min(10, timeout))
+        wpa_out, wpa_error = _wpa_cli_scan(iface, timeout=min(10, timeout))
         if wpa_out:
             wpa_networks = parse_wpa_cli_networks(wpa_out)
             if wpa_networks:
@@ -678,6 +815,30 @@ def scan_networks(iface, timeout=25):
                 raws.append("### wpa_cli\n" + wpa_out)
                 sources.append("wpa_cli")
                 networks = merge_scan_networks(groups)
+        elif wpa_error:
+            errors.append("wpa_cli: " + wpa_error)
+    if not networks or not any(net.wps for net in networks):
+        cmd_out, cmd_error = _cmd_wifi_scan(iface, timeout=min(12, timeout))
+        if cmd_out:
+            cmd_networks = parse_cmd_wifi_scan_results(cmd_out)
+            if cmd_networks:
+                groups.append(cmd_networks)
+                raws.append("### cmd wifi\n" + cmd_out)
+                sources.append("cmd_wifi")
+                networks = merge_scan_networks(groups)
+        elif cmd_error:
+            errors.append("cmd wifi: " + cmd_error)
+    if not networks or not any(net.wps for net in networks):
+        termux_out, termux_error = _termux_wifi_scan(timeout=min(10, timeout))
+        if termux_out:
+            termux_networks = parse_termux_wifi_scaninfo(termux_out)
+            if termux_networks:
+                groups.append(termux_networks)
+                raws.append("### termux-wifi-scaninfo\n" + termux_out)
+                sources.append("termux_api")
+                networks = merge_scan_networks(groups)
+        elif termux_error:
+            errors.append("termux_api: " + termux_error)
     if networks:
         return ScanResult(networks, source="+".join(sources), raw="\n".join(raws))
     return ScanResult(error="; ".join(e for e in errors if e))

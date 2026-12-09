@@ -162,6 +162,25 @@ def run_checks(config=None, demo=False):
     if selected:
         checks.append(Check("iface_selected", "Selected interface", "ok", selected))
 
+    scan_helpers = []
+    if which("cmd") or Path("/system/bin/cmd").is_file():
+        scan_helpers.append("cmd wifi")
+    if which("termux-wifi-scaninfo"):
+        scan_helpers.append("Termux:API")
+    if which("wpa_cli"):
+        scan_helpers.append("wpa_cli")
+    checks.append(
+        Check(
+            "scan_sources",
+            "Scan sources",
+            "ok" if scan_helpers else "warn",
+            ", ".join(scan_helpers) if scan_helpers else "No Android scan helper found",
+            ""
+            if scan_helpers
+            else "Install Termux:API app and: pkg install termux-api; or run: wifiatk root",
+        )
+    )
+
     backend_state, backend_detail = wpsmod.backend_state(selected or "wlan0")
     checks.append(
         Check(

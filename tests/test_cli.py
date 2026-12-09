@@ -98,6 +98,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("pixiewps", out)
 
+    def test_menu_requires_a_terminal(self):
+        code, out = self.run_cli(["menu"])
+        self.assertEqual(code, 1)
+        self.assertIn("terminal", out)
+
     def test_attack_requires_terms_non_interactive(self):
         code, out = self.run_cli(
             ["attack", "--demo", "--bssid", "AA:BB:CC:11:22:01", "--mode", "pixie"]
@@ -132,6 +137,22 @@ class CliTests(unittest.TestCase):
         confirm.assert_called_once()
         command_line = call.call_args[0][0][2]
         self.assertNotIn("--yes", command_line)
+        self.assertIn("--authorized", command_line)
+
+    def test_root_audit_gets_authorized_and_terms(self):
+        with mock.patch("wifiatk.cli.is_root", return_value=False), mock.patch(
+            "wifiatk.cli.guard.ensure_terms", return_value=True
+        ) as ensure, mock.patch("wifiatk.cli.guard.confirm_ownership", return_value=True) as confirm, mock.patch(
+            "wifiatk.cli.shutil.which", return_value=None
+        ), mock.patch("wifiatk.cli.su_binary", return_value="/system/bin/su"), mock.patch(
+            "wifiatk.cli.subprocess.call", return_value=0
+        ) as call:
+            code, out = self.run_cli(["root", "audit"])
+        self.assertEqual(code, 0)
+        ensure.assert_called_once()
+        self.assertEqual(confirm.call_args[0][0], "all WPS networks")
+        command_line = call.call_args[0][0][2]
+        self.assertIn("audit", command_line)
         self.assertIn("--authorized", command_line)
 
     def test_config_show(self):

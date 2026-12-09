@@ -68,7 +68,7 @@ _wifiatk_complete() {
   local cur prev
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
-  local commands="guided menu scan attack auto sessions resume reports doctor help web config root engine terms update version about"
+  local commands="guided menu scan attack auto sessions resume reports adapters methods audit doctor help web config root engine terms update version about"
   local global="--lang --no-color --demo --yes --dry-run --verbose --non-interactive --help --version"
   if [ "$COMP_CWORD" -eq 1 ]; then
     COMPREPLY=( $(compgen -W "$commands $global" -- "$cur") )

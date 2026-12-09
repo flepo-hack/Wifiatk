@@ -578,6 +578,7 @@ def cmd_methods(ctx, args):
         )
     ctx.ui.table(["Method", "Internal", "USB", "Status"], table, max_widths=[20, 8, 5, 50])
     ctx.ui.hint("Internal Android Wi-Fi normally supports WPS only. PMKID, handshake, WPA3, WEP and evil-twin need monitor mode and packet injection.")
+    ctx.ui.hint("Install missing WPS tools with: wifiatk doctor --fix")
     return 0
 
 
@@ -594,7 +595,7 @@ def _audit_targets(networks):
     return sorted((net for net in networks if net.wps), key=rank)
 
 
-def _run_audit(ctx, iface, limit=10, no_pixie=False, null_pin=False, report=False):
+def _run_audit(ctx, iface, limit=10, no_pixie=False, null_pin=False, report=False, authorized=False):
     scanned = _scan_or_demo(ctx, iface)
     if scanned is None:
         return 1
@@ -624,7 +625,11 @@ def _run_audit(ctx, iface, limit=10, no_pixie=False, null_pin=False, report=Fals
     if not guard.ensure_terms(ctx.cfg, ctx.ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive):
         return 1
     if not guard.confirm_ownership(
-        "(all WPS networks)", ctx.ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive
+        "(all WPS networks)",
+        ctx.ui,
+        assume_yes=ctx.assume_yes,
+        authorized=authorized,
+        interactive=ctx.interactive,
     ):
         return 1
     if not ctx.demo and not _root_ready(ctx):
@@ -670,6 +675,7 @@ def cmd_audit(ctx, args):
         no_pixie=getattr(args, "no_pixie", False),
         null_pin=getattr(args, "null_pin", False),
         report=getattr(args, "report", False),
+        authorized=getattr(args, "authorized", False),
     )
 
 
@@ -840,14 +846,16 @@ def cmd_root(ctx, args):
     # Resolve every interactive prompt before escalating. Some su builds do
     # not forward stdin to the child, which would make the child decline.
     dry_run = "--dry-run" in inner
-    terms_needed = inner[0] in ("menu", "guided", "attack", "auto", "resume")
+    terms_needed = inner[0] in ("menu", "guided", "attack", "auto", "resume", "audit")
     if not dry_run and terms_needed and not guard.terms_accepted(ctx.cfg):
         if not guard.ensure_terms(
             ctx.cfg, ctx.ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive
         ):
             return 1
-    if not dry_run and inner[0] in ("attack", "resume") and "--authorized" not in inner:
+    if not dry_run and inner[0] in ("attack", "resume", "auto", "audit") and "--authorized" not in inner:
         target = _option_value(inner, "--ssid") or _option_value(inner, "--bssid")
+        if not target and inner[0] in ("auto", "audit"):
+            target = "all WPS networks"
         if not guard.confirm_ownership(
             target,
             ctx.ui,
@@ -1188,6 +1196,9 @@ def about_flow(ctx):
 
 def interactive(ctx):
     ui = ctx.ui
+    if not ctx.interactive:
+        ui.err(ui.t("app.no_tty"))
+        return 1
     if not guard.ensure_terms(
         ctx.cfg, ui, assume_yes=ctx.assume_yes, interactive=ctx.interactive
     ):

@@ -23,6 +23,10 @@ STRINGS = {
     "app.press_enter": {"fi": "Paina Enter jatkaaksesi...", "en": "Press Enter to continue..."},
     "app.cancelled": {"fi": "Peruutettu.", "en": "Cancelled."},
     "app.invalid": {"fi": "Virheellinen valinta.", "en": "Invalid choice."},
+    "app.no_tty": {
+        "fi": "Interaktiivinen valikko tarvitsee päätteen. Aja: wifiatk (tavallisena) tai wifiatk root <komento>.",
+        "en": "The interactive menu needs a terminal. Run: wifiatk (normal) or wifiatk root <command>.",
+    },
     "app.unknown": {"fi": "tuntematon", "en": "unknown"},
     "app.none": {"fi": "ei mitään", "en": "none"},
     "app.language": {"fi": "Kieli", "en": "Language"},

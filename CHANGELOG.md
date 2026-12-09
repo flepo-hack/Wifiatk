@@ -2,6 +2,21 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.2.1 - 2026-12-08
+
+### Fixed
+
+- `wifiatk root audit` and `wifiatk root auto` now confirm authorization
+  before escalating, so they no longer exit silently.
+- The interactive menu prints a clear terminal-required message instead of
+  returning silently when `su` does not forward stdin.
+- `wifiatk methods` points to `doctor --fix` when tools are missing.
+- Bash completion includes `adapters`, `methods` and `audit`.
+
+### Tests
+
+- 72 unit tests.
+
 ## v2.2.0 - 2026-12-08
 
 ### Added

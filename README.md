@@ -6,7 +6,7 @@ A friendly Termux WPS audit console with a native `wpa_supplicant` backend.
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Termux%20%2F%20Android-green)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.3.0-orange)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-orange)](CHANGELOG.md)
 
 ![WifiATK dashboard](screenshots/wifiatk-dashboard.png)
 
@@ -79,6 +79,10 @@ wifiatk web --demo      # esikatsele dashboard ilman rootia
 4. **Auto** - kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
 5. **Audit** - järjestää WPS-verkot (lukitsemattomat, WPS 1.0, tunnetut
    piirisarjat ensin) ja kokeilee Pixie Dustia ja sen jälkeen PINiä.
+
+`--force-wps` yrittää WPS-komentoja myös verkoille, joiden beaconissa ei näy
+WPS-lippua. Tämä auttaa vain, jos WPS on oikeasti päällä mutta piilotettu.
+Jos WPS on kokonaan pois päältä, WPS-hyökkäystä ei ole olemassa.
 
 `reaver` ja `bully` vaativat monitor-tilan ja pakettien injektoinnin. Androidin
 sisäinen Wi-Fi ei yleensä tue sitä, joten ne eivät toimi `wlan0`:lla. Siksi
@@ -212,6 +216,10 @@ wifiatk web --demo        # dashboard preview, no root
 4. **Auto** - tries default PINs on every WPS network found.
 5. **Audit** - ranks unlocked WPS targets and tries Pixie Dust, then PIN.
 
+`--force-wps` tries WPS commands even when the beacon does not show the WPS
+flag. This only helps with hidden WPS. If WPS is truly disabled, there is no
+WPS attack.
+
 `reaver` and `bully` need monitor mode and packet injection. Android's
 internal Wi-Fi normally cannot do that, so they do not work on `wlan0`.
 WifiATK uses native Pixie Dust instead. Check the adapter:
@@ -235,6 +243,7 @@ wifiatk reports         # list reports
 wifiatk adapters        # interfaces + monitor-mode support
 wifiatk methods         # what works on internal Wi-Fi vs USB adapter
 wifiatk audit           # rank WPS targets, Pixie Dust then PIN
+wifiatk audit --force-wps  # also try APs that hide the WPS flag
 wifiatk doctor          # environment check
 wifiatk doctor --fix    # install missing pieces
 wifiatk web             # web dashboard

@@ -199,6 +199,31 @@ class CliTests(unittest.TestCase):
         self.assertEqual(chosen.ssid, "YesWPS")
         table.assert_called_once_with(ui, [networks[1]])
 
+    def test_choose_network_force_wps_includes_non_wps(self):
+        class FakeUI:
+            def t(self, key):
+                return key
+
+            def ask(self, prompt, default=""):
+                return "1"
+
+        networks = [
+            SimpleNamespace(ssid="NoWPS", bssid="aa:bb:cc:dd:ee:01", wps=False),
+            SimpleNamespace(ssid="YesWPS", bssid="aa:bb:cc:dd:ee:02", wps=True),
+        ]
+        with mock.patch.object(cli, "print_network_table") as table:
+            chosen = cli.choose_network(FakeUI(), networks, force_wps=True)
+        self.assertEqual(chosen.ssid, "NoWPS")
+        table.assert_called_once_with(mock.ANY, networks)
+
+    def test_audit_targets_force_wps_includes_non_wps(self):
+        networks = [
+            SimpleNamespace(wps=False, wps_locked=None, wps_version="", manufacturer="", signal=-50),
+            SimpleNamespace(wps=True, wps_locked=False, wps_version="1.0", manufacturer="Realtek", signal=-60),
+        ]
+        self.assertEqual(len(cli._audit_targets(networks)), 1)
+        self.assertEqual(len(cli._audit_targets(networks, force_wps=True)), 2)
+
     def test_choose_network_reports_no_wps_targets(self):
         class FakeUI:
             def __init__(self):

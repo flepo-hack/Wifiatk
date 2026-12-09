@@ -97,6 +97,7 @@ def build_parser():
     attack.add_argument("--mac-changer", action="store_true")
     attack.add_argument("--force", action="store_true", help="Pixie force")
     attack.add_argument("--null-pin", action="store_true", help="Try the empty/NULL WPS PIN first")
+    attack.add_argument("--force-wps", action="store_true", help="Try WPS even when the beacon does not advertise it")
     attack.add_argument("--ignore-locks", action="store_true")
     attack.add_argument("--auto-vuln-list", action="store_true")
     attack.add_argument("--write-legacy", action="store_true")
@@ -118,6 +119,7 @@ def build_parser():
     auto.add_argument("--log", help="Engine log file")
     auto.add_argument("--extra", nargs=argparse.REMAINDER)
     auto.add_argument("--authorized", action="store_true")
+    auto.add_argument("--force-wps", action="store_true", help="Try WPS even when the beacon does not advertise it")
 
     sessions = command("sessions", "List saved bruteforce sessions.")
     sessions.add_argument("--json", action="store_true")
@@ -141,6 +143,7 @@ def build_parser():
     audit.add_argument("--null-pin", action="store_true", help="Try NULL PIN first")
     audit.add_argument("--report", action="store_true", help="Write HTML report")
     audit.add_argument("--authorized", action="store_true", help="Confirm you own the networks")
+    audit.add_argument("--force-wps", action="store_true", help="Try WPS even when the beacon does not advertise it")
 
     reports = command("reports", "List reports and cracked networks.")
     reports.add_argument("--json", action="store_true")
@@ -271,8 +274,8 @@ def print_network_table(ui, networks):
     )
 
 
-def choose_network(ui, networks):
-    wps_networks = [network for network in networks if network.wps]
+def choose_network(ui, networks, force_wps=False):
+    wps_networks = list(networks) if force_wps else [network for network in networks if network.wps]
     if not wps_networks:
         ui.warn(ui.t("scan.no_wps_targets"))
         return None
@@ -451,7 +454,7 @@ def cmd_attack(ctx, args):
         result = _scan_or_demo(ctx, iface)
         if result is None:
             return 1
-        network = choose_network(ctx.ui, result.networks)
+        network = choose_network(ctx.ui, result.networks, force_wps=getattr(args, "force_wps", False))
     if network is None:
         ctx.ui.err(ctx.ui.t("scan.no_target"))
         return 1
@@ -466,7 +469,7 @@ def cmd_auto(ctx, args):
     scanned = _scan_or_demo(ctx, iface)
     if scanned is None:
         return 1
-    networks = [network for network in scanned.networks if network.wps]
+    networks = list(scanned.networks) if getattr(args, "force_wps", False) else [network for network in scanned.networks if network.wps]
     if not networks:
         ctx.ui.warn(ctx.ui.t("scan.no_wps_targets"))
         return 0
@@ -582,7 +585,7 @@ def cmd_methods(ctx, args):
     return 0
 
 
-def _audit_targets(networks):
+def _audit_targets(networks, force_wps=False):
     vulnerable = ("ralink", "realtek", "broadcom", "mediatek", "mtk")
 
     def rank(net):
@@ -592,14 +595,14 @@ def _audit_targets(networks):
         signal = abs(net.signal or 100)
         return (locked, version, vendor, signal)
 
-    return sorted((net for net in networks if net.wps), key=rank)
+    return sorted((net for net in networks if force_wps or net.wps), key=rank)
 
 
-def _run_audit(ctx, iface, limit=10, no_pixie=False, null_pin=False, report=False, authorized=False):
+def _run_audit(ctx, iface, limit=10, no_pixie=False, null_pin=False, report=False, authorized=False, force_wps=False):
     scanned = _scan_or_demo(ctx, iface)
     if scanned is None:
         return 1
-    targets = _audit_targets(scanned.networks)
+    targets = _audit_targets(scanned.networks, force_wps=force_wps)
     if not targets:
         ctx.ui.warn(ctx.ui.t("scan.no_wps_targets"))
         return 1
@@ -676,6 +679,7 @@ def cmd_audit(ctx, args):
         null_pin=getattr(args, "null_pin", False),
         report=getattr(args, "report", False),
         authorized=getattr(args, "authorized", False),
+        force_wps=getattr(args, "force_wps", False),
     )
 
 
@@ -938,7 +942,7 @@ def _status_line(ctx):
     return "{}  |  {}: {}  |  v{}".format(root, ctx.ui.t("app.interface"), iface, __version__)
 
 
-def _scan_and_pick(ctx, iface):
+def _scan_and_pick(ctx, iface, force_wps=False):
     result = _scan_or_demo(ctx, iface)
     if result is None:
         return None
@@ -954,10 +958,10 @@ def _scan_and_pick(ctx, iface):
         return None
     wps_count = sum(1 for net in result.networks if net.wps)
     ctx.ui.info(ctx.ui.t("scan.found", count=len(result.networks), wps=wps_count))
-    if wps_count == 0:
+    if wps_count == 0 and not force_wps:
         ctx.ui.warn(ctx.ui.t("scan.no_wps", count=len(result.networks)))
         return None
-    return choose_network(ctx.ui, result.networks)
+    return choose_network(ctx.ui, result.networks, force_wps=force_wps)
 
 
 def _ask_options(ctx):

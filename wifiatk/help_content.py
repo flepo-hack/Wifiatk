@@ -219,7 +219,11 @@ WPS is missing, the router has WPS off or does not advertise it.""",
    Kokeilee oletus-PINejä kaikkiin löytyneisiin WPS-verkkoihin.
 
 WPS-lukitus: jos reititin lukittuu, odota tai käynnistä se uudelleen.
-Älä yritä ohittaa lukkoa.""",
+Älä yritä ohittaa lukkoa.
+
+--force-wps yrittää WPS-komentoja myös, jos beaconissa ei näy WPS-lippua.
+Se auttaa vain piilotetun WPS:n kanssa. Jos WPS on oikeasti pois päältä,
+WPS-hyökkäystä ei ole olemassa.""",
             "en": """1. PIN attempt (native)
 
    Tries default PINs and BSSID-derived PINs with the wpa_cli wps_pin
@@ -241,7 +245,11 @@ WPS-lukitus: jos reititin lukittuu, odota tai käynnistä se uudelleen.
    Tries default PINs on every WPS network found.
 
 WPS lockout: if the router locks, wait or power-cycle it. Do not try to
-bypass the lock.""",
+bypass the lock.
+
+--force-wps tries WPS commands even when the beacon does not show the WPS
+flag. This only helps with hidden WPS. If WPS is really disabled, there is
+no WPS attack.""",
         },
     },
     {

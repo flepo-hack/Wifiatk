@@ -2,6 +2,18 @@
 
 All notable changes to WifiATK are documented here.
 
+## v2.4.0 - 2026-12-08
+
+### Added
+
+- `--force-wps` for `attack`, `auto` and `audit`: attempt WPS even when the
+  beacon does not advertise the WPS flag. This covers hidden WPS, not an AP
+  where WPS is truly disabled.
+
+### Tests
+
+- 77 unit tests.
+
 ## v2.3.0 - 2026-12-08
 
 ### Added

@@ -41,6 +41,8 @@ wifiatk methods
   `hashcat`, `hostapd`).
 - `wifiatk audit` ranks unlocked WPS targets and tries Pixie Dust first, then
   PIN. It skips locked APs instead of hammering them.
+- `--force-wps` attempts WPS even when the beacon omits the WPS flag. This
+  only helps with hidden WPS, not with WPS that is truly disabled.
 
 ## Modern router reality
 
